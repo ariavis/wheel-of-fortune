@@ -53,7 +53,7 @@ io.on('connection', (socket) => {
     if(!pl) return;
     socket.join(roomCode);
     pl.socketId = socket.id;
-    socket.emit('joined-room');
+    io.to(roomCode).emit('players-updated', room.players);
 });
 socket.on('start-game', ({ roomCode, player }) => {
     const room = rooms.get(roomCode);

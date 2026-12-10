@@ -1,6 +1,6 @@
 <h1><%= room.name %></h1>
 <h2>players:</h2>
-<ul>
+<ul id="players">
     <% room.players.forEach(player => { %>
         <li><%= player.nick %></li>
     <% }) %>
@@ -26,5 +26,14 @@ else{ %>
 }
 socket.on('game-started', () => {
     window.location.href = '/game/' + roomCode + '/' + player;
+});
+socket.on('players-updated', (players) => {
+    const list = document.getElementById('players');
+    list.innerHTML = '';
+    players.forEach(player => {
+        const li = document.createElement('li');
+        li.textContent = player.nick;
+        list.appendChild(li);
+    });
 });
 </script>
