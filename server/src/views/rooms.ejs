@@ -1,0 +1,5 @@
+<% if(rooms.length <= 0){ %> <p> no rooms available </p>
+<%} else{
+    rooms.forEach((room, index) => { %>
+    <%= index %>. <%= room.name %>
+    <% }) }%>

@@ -1,0 +1,10 @@
+<form method="POST">
+    <label>name (3-10 characters)</label>
+    <input type="text" minlength="3" maxlength="10" name="roomName"/>
+    <label>rounds (2-20)</label>
+    <input type="number" min="2" max="20" name="roundNumber"/>
+    <button type="submit">create</button>
+</form>
+<% if(error) { %>
+    <p><%= error %> <%= roomName %> <%= roundNumber %></p>
+<% } %>
