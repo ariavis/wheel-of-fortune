@@ -1,1 +1,36 @@
-hello!
+<div id="game">
+    <h2 id="category"></h2>
+    <h1 id="phrase"></h1>
+</div>
+<div id="your-turn" hidden>
+    <h2>your turn!</h2>
+
+    <input id="letter" maxlength="1" placeholder="letter">
+    <button id="guess-letter">guess letter</button>
+
+    <button id="guess-phrase">guess watchword</button>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+    const socket = io();
+    const roomCode = "<%= roomCode %>";
+    const player = "<%= player %>";
+    const phrase = document.getElementById('phrase');
+    const category = document.getElementById('category');
+    const yourTurn = document.getElementById('your-turn');
+    socket.on('round-started', (state) => {
+        category.textContent = state.category;
+        phrase.innerHTML = '';
+        state.guessedLayout.forEach(letter => {
+            const span = document.createElement('span');
+            span.textContent = letter || '_';
+            phrase.appendChild(span);
+        });
+    });
+    socket.on('your-turn', () => {
+        yourTurn.hidden = false;
+    });
+    socket.emit('join-room', { roomCode, player });
+    socket.emit('start-round', {roomCode, player});
+</script>

@@ -19,3 +19,13 @@ export type Room = {
     state: "waiting" | "playing" | "finished";
     turnState: "init" | "spin" | "guess" | "result";
 } | null
+
+export type RoundState = {
+    currentPlayer: Player,
+    round: number,
+    roundsTotal: number,
+    category: string,
+    guessedLetters: string[],
+    guessedLayout: string[],
+    turnState: "init" | "spin" | "guess" | "result";
+}

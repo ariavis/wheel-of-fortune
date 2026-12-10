@@ -1,7 +1,7 @@
 import express from 'express';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
-import type { Room, Player } from './types/room.ts';
+import type { Room, Player, RoundState } from './types/room.ts';
 import expressLayouts from 'express-ejs-layouts';
 import { randomBytes, randomUUID } from "node:crypto";
 
@@ -11,6 +11,11 @@ app.set('view engine', 'ejs');
 app.use(express.urlencoded({ extended: true }));
 const io = new Server(server);
 export const rooms = new Map<string, Room>();
+const packages = {
+  przedmiot: ['uchwyt rowerowy na budyń'],
+  serial: ['klinika samotnego sera'],
+}
+const categories = Object.keys(packages) as (keyof typeof packages)[];
 
 function createCode(name: string): string {
     let available = false;
@@ -62,7 +67,30 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(room.state !== 'waiting') return;
     if(room.players.length < 2) return;
     room.state = 'playing';
+    const category = categories[Math.floor(Math.random() * categories.length)];
+    const watchwords = Object.values(packages[category]);
+    const watchword = watchwords[Math.floor(Math.random() * watchwords.length)];
+    room.currentPhrase = watchword;
+    room.category = category;
     io.to(roomCode).emit('game-started');
+});
+
+socket.on('start-round', ({ roomCode, player}) => {
+    const room = rooms.get(roomCode);
+    if(!room) return;
+    if(room.players.length < 2) return;
+    const state : RoundState = {
+    currentPlayer: room.players[0], //in the future it would probably be nice to randomize it
+    round: 0,
+    roundsTotal: room.roundsTotal,
+    category: room.category,
+    guessedLetters: [],
+    guessedLayout: Array(room.currentPhrase.length).fill(''),
+    turnState: "init"
+}
+    io.to(roomCode).emit('round-started', state);
+    const currentPlayer = room.players[room.current];
+    io.to(currentPlayer.socketId).emit('your-turn');
 });
   socket.on('disconnect', () => {
     console.log('user disconnected');
@@ -106,6 +134,7 @@ app.post('/join/:code', (req, res) => {
     res.render('room', {room: room, player: player.id, isHost: room.hostId === player.id});
 });
 app.get('/game/:code/:player', (req, res) => {
+  console.log('help please');
     const room = rooms.get(req.params.code);
     const {player, code} = req.params;
     if(!room || !room.players.some(p => p.id === player)) res.send("room not available");
