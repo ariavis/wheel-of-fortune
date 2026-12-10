@@ -23,7 +23,7 @@ function createCode(name: string): string {
     return name + code;
 }
 function createRoom(name: string, rounds: number, host: Player) : Room {
-    if(rounds < 2 || rounds > 20) return null;
+    if(!Number.isInteger(rounds) || rounds < 2 || rounds > 20) return null;
     if(name.length > 10 || name.length < 3) return null;
     const code = createCode(name);
     const room: Room = {
@@ -46,6 +46,24 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
 
 io.on('connection', (socket) => {
   console.log('a user connected');
+  socket.on('join-room', ({ roomCode, player }) => {
+    const room = rooms.get(roomCode);
+    if(!room) return;
+    const pl = room.players.find(p => p.id === player);
+    if(!pl) return;
+    socket.join(roomCode);
+    pl.socketId = socket.id;
+    socket.emit('joined-room');
+});
+socket.on('start-game', ({ roomCode, player }) => {
+    const room = rooms.get(roomCode);
+    if(!room) return;
+    if(room.hostId !== player) return;
+    if(room.state !== 'waiting') return;
+    if(room.players.length < 2) return;
+    room.state = 'playing';
+    io.to(roomCode).emit('game-started');
+});
   socket.on('disconnect', () => {
     console.log('user disconnected');
   });
@@ -56,16 +74,15 @@ app.get('/', (req, res) => {
   res.render('index');
 });
 app.get('/rooms', (req, res) => {
-  res.render('rooms', { rooms: Array.from(rooms.values())});
-});
+  res.render('rooms', { rooms: Array.from(rooms.values()), error: req.query.error? 'room unavailable': null});});
 app.get('/create', (req, res) => {
     res.render('create', {error: null});
 });
 app.post('/create', (req, res) => {
-    const {roomName, roundNumber} = req.body;
+    const {roomName, roundNumber, nick} = req.body;
     const host: Player = {
       id: randomUUID(),
-      nick: "stopgap",
+      nick: nick? nick : 'anonymous',
       socketId: "",
       points: 0
     };
@@ -73,10 +90,26 @@ app.post('/create', (req, res) => {
     const room: Room = createRoom(roomName, Number(roundNumber), host);
     console.log("help");
     if(room == null) res.render('create', {error: 'invalid data', roomName, roundNumber});
-    else res.redirect('/game/' + room.code);
+    else res.render('room', {room: room, player: host.id, isHost: true});
 });
-app.get('/game/:room', (req, res) => {
-    res.render('game', {roomCode: req.params.room});
+app.post('/join/:code', (req, res) => {
+    const room = rooms.get(req.params.code);
+    const {nick} = req.body;
+    if(!room || room.state !== 'waiting') return res.redirect('/rooms?error=room-unavailable');
+    const player: Player = {
+        id: randomUUID(),
+        nick: nick? nick : 'anonymous',
+        socketId: '',
+        points: 0
+    };
+    room.players.push(player);
+    res.render('room', {room: room, player: player.id, isHost: room.hostId === player.id});
+});
+app.get('/game/:code/:player', (req, res) => {
+    const room = rooms.get(req.params.code);
+    const {player, code} = req.params;
+    if(!room || !room.players.some(p => p.id === player)) res.send("room not available");
+    else res.render('game', {roomCode: code, player: player});
 });
 
 server.listen(3000, () => {

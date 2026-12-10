@@ -1,5 +1,13 @@
 <% if(rooms.length <= 0){ %> <p> no rooms available </p>
 <%} else{
     rooms.forEach((room, index) => { %>
-    <%= index %>. <%= room.name %>
+    <%= index %>. <%= room.name %> <%= room.state %>
+    <% if(room.state === 'waiting'){ %> 
+        <form action="/join/<%= room.code %>" method="POST">
+            <input name="nick" placeholder="nick" required>
+            <button type="submit">join</button>
+        </form><%} %>
     <% }) }%>
+<% if(error) { %>
+    <p><%= error %></p>
+<% } %>

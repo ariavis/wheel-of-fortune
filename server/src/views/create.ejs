@@ -1,8 +1,9 @@
 <form method="POST">
     <label>name (3-10 characters)</label>
-    <input type="text" minlength="3" maxlength="10" name="roomName"/>
+    <input type="text" minlength="3" maxlength="10" name="roomName" required/>
     <label>rounds (2-20)</label>
-    <input type="number" min="2" max="20" name="roundNumber"/>
+    <input type="number" min="2" max="20" name="roundNumber" value="5" required/>
+    <input name="nick" placeholder="nick" required>
     <button type="submit">create</button>
 </form>
 <% if(error) { %>

@@ -1,0 +1,30 @@
+<h1><%= room.name %></h1>
+<h2>players:</h2>
+<ul>
+    <% room.players.forEach(player => { %>
+        <li><%= player.nick %></li>
+    <% }) %>
+</ul>
+<% if(isHost){ %>
+    <button onClick="startGame()">start</button>
+<%} 
+else{ %>
+    <p>waiting for host to start the game</p>
+<% }%>
+<script src="/socket.io/socket.io.js"></script>
+
+<script>
+    const socket = io();
+    const roomCode = "<%= room.code %>";
+    const player = "<%= player %>";
+    socket.emit('join-room', {
+        roomCode,
+        player
+    });
+    function startGame() {
+    socket.emit('start-game', { roomCode, player });
+}
+socket.on('game-started', () => {
+    window.location.href = '/game/' + roomCode + '/' + player;
+});
+</script>
