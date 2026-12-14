@@ -15,7 +15,7 @@ export type Room = {
     roundsTotal: number;
     currentPhrase: string;
     category: string;
-    guessedLetters: string[];
+    guessedLetters: Set<string>;
     state: "waiting" | "playing" | "finished";
     turnState: "init" | "spin" | "guess" | "result";
 } | null
@@ -28,4 +28,10 @@ export type RoundState = {
     guessedLetters: string[],
     guessedLayout: string[],
     turnState: "init" | "spin" | "guess" | "result";
+}
+
+export type Result = {
+    guessedLetter: string,
+    guessedLayout: string[],
+    guessedQuantity: number
 }

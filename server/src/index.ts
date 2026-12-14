@@ -1,7 +1,7 @@
 import express from 'express';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
-import type { Room, Player, RoundState } from './types/room.ts';
+import type { Room, Player, RoundState, Result } from './types/room.ts';
 import expressLayouts from 'express-ejs-layouts';
 import { randomBytes, randomUUID } from "node:crypto";
 
@@ -41,7 +41,7 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
         roundsTotal: rounds,
         currentPhrase: "",
         category: "",
-        guessedLetters: [],
+        guessedLetters: new Set<string>(),
         state: "waiting",
         turnState: "init"
     };
@@ -75,7 +75,7 @@ socket.on('start-game', ({ roomCode, player }) => {
     io.to(roomCode).emit('game-started');
 });
 
-socket.on('start-round', ({ roomCode, player}) => {
+  socket.on('start-round', ({ roomCode, player}) => {
     const room = rooms.get(roomCode);
     if(!room) return;
     if(room.players.length < 2) return;
@@ -87,11 +87,50 @@ socket.on('start-round', ({ roomCode, player}) => {
     guessedLetters: [],
     guessedLayout: Array(room.currentPhrase.length).fill(''),
     turnState: "init"
-}
+    }
     io.to(roomCode).emit('round-started', state);
     const currentPlayer = room.players[room.current];
     io.to(currentPlayer.socketId).emit('your-turn');
-});
+  });
+  socket.on('check-letter', ({ roomCode, player, letter}) => {
+    console.log('guessed: ', letter);
+    if(letter.length != 1) return;
+    const room = rooms.get(roomCode);
+    if(!room) return;
+    if(room.players.length < 2) return;
+    if(player != room.players[room.current].id) return;
+    if(room.guessedLetters.has(letter)) io.to(roomCode).emit('already-guessed');
+    else{
+      const guessedLayout = [];
+      let guessed = 0;
+      let missing = false;
+      for(let i = 0; i < room.currentPhrase.length; i++){
+        if(room.currentPhrase[i] === letter){
+          guessed++;
+          room.guessedLetters.add(letter);
+        }
+        if(room.guessedLetters.has(room.currentPhrase[i])) guessedLayout[i] = room.currentPhrase[i];
+        else{
+          guessedLayout[i] = '';
+          missing = true;
+        }
+      }
+      if(!missing) io.to(roomCode).emit('guess-result-end');
+      const res: Result = {
+        guessedLetter: letter,
+        guessedLayout: guessedLayout,
+        guessedQuantity: guessed
+      }
+      if(guessed === 0) io.to(roomCode).emit('guess-result-fail', res);
+      else io.to(roomCode).emit('guess-result-success', res);
+    }
+  });
+  socket.on('check-word', ({ roomCode, player, word }) => {
+    const room = rooms.get(roomCode);
+    if(!room) return;
+    if(room.players.length < 2) return;
+    
+  });
   socket.on('disconnect', () => {
     console.log('user disconnected');
   });
