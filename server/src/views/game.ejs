@@ -39,7 +39,7 @@
         phrase.innerHTML = '';
         layout.forEach(letter => {
             const span = document.createElement('span');
-            span.textContent = letter || '_';
+            span.textContent = letter === '_'? '_': letter;
             phrase.appendChild(span);
         });
     }

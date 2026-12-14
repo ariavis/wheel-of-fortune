@@ -79,13 +79,18 @@ socket.on('start-game', ({ roomCode, player }) => {
     const room = rooms.get(roomCode);
     if(!room) return;
     if(room.players.length < 2) return;
+    const guessedLayout = [];
+    for(let i = 0; i < room.currentPhrase.length; i++){
+        if(room.currentPhrase[i] === ' ') guessedLayout[i] = room.currentPhrase[i];
+        else guessedLayout[i] = '_';
+      }
     const state : RoundState = {
     currentPlayer: room.players[0], //in the future it would probably be nice to randomize it
     round: 0,
     roundsTotal: room.roundsTotal,
     category: room.category,
     guessedLetters: [],
-    guessedLayout: Array(room.currentPhrase.length).fill(''),
+    guessedLayout: guessedLayout,
     turnState: "init"
     }
     io.to(roomCode).emit('round-started', state);
@@ -109,9 +114,9 @@ socket.on('start-game', ({ roomCode, player }) => {
           guessed++;
           room.guessedLetters.add(letter);
         }
-        if(room.guessedLetters.has(room.currentPhrase[i])) guessedLayout[i] = room.currentPhrase[i];
+        if(room.currentPhrase[i] === ' ' || room.guessedLetters.has(room.currentPhrase[i])) guessedLayout[i] = room.currentPhrase[i];
         else{
-          guessedLayout[i] = '';
+          guessedLayout[i] = '_';
           missing = true;
         }
       }
