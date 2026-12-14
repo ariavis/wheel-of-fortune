@@ -12,7 +12,7 @@
     <input id="letter" maxlength="1" placeholder="letter">
     <button id="guess-letter" onClick="sendLetter()">guess letter</button>
     <input id="word" maxlength="40" placeholder="watchword">
-    <button id="guess-phrase">guess watchword</button>
+    <button id="guess-phrase" onClick="sendWord()">guess watchword</button>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -58,15 +58,25 @@
     socket.on('your-turn', () => {
         yourTurn.hidden = false;
     });
-    socket.on('guess-result-end', () => {
-        const span = document.createElement('span');
-        span.textContent = 'end of round';
-        roundState.appendChild(span);
+    socket.on('guess-result-end', (word) => {
+        phrase.innerHTML='';
+        const span1 = document.createElement('span');
+        span1.textContent = 'end of round';
+        const span2 = document.createElement('span');
+        span2.textContent = word;
+        roundState.appendChild(span1);
+        phrase.appendChild(span2);
+        yourTurn.hidden = false;
     });
      socket.on('already-guessed', () => {
     });
     socket.on('guess-result-fail', (state) => {
         guessedLetters.push(state.guessedLetter);
+        renderGuessedLetters();
+        yourTurn.hidden = true;
+    });
+    socket.on('guess-word-result-fail', (word) => {
+        guessedLetters.push(word);
         renderGuessedLetters();
         yourTurn.hidden = true;
     });

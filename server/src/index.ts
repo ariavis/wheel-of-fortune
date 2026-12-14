@@ -120,7 +120,7 @@ socket.on('start-game', ({ roomCode, player }) => {
           missing = true;
         }
       }
-      if(!missing) io.to(roomCode).emit('guess-result-end');
+      if(!missing) io.to(roomCode).emit('guess-result-end', room.currentPhrase);
       const res: Result = {
         guessedLetter: letter,
         guessedLayout: guessedLayout,
@@ -138,6 +138,13 @@ socket.on('start-game', ({ roomCode, player }) => {
     const room = rooms.get(roomCode);
     if(!room) return;
     if(room.players.length < 2) return;
+    if(player != room.players[room.current].id) return;
+    if(word === room.currentPhrase) io.to(roomCode).emit('guess-result-end', word);
+    else{
+      room.current = (room.current + 1) % room.players.length;
+        io.to(roomCode).emit('guess-word-result-fail', word);
+        io.to(room.players[room.current].socketId).emit('your-turn');
+    }
     
   });
   socket.on('disconnect', () => {
