@@ -68,6 +68,7 @@
     socket.on('guess-result-fail', (state) => {
         guessedLetters.push(state.guessedLetter);
         renderGuessedLetters();
+        yourTurn.hidden = true;
     });
     socket.on('guess-result-success', (state) => {
         wheel.innerHTML = '';

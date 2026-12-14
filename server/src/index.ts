@@ -126,7 +126,11 @@ socket.on('start-game', ({ roomCode, player }) => {
         guessedLayout: guessedLayout,
         guessedQuantity: guessed
       }
-      if(guessed === 0) io.to(roomCode).emit('guess-result-fail', res);
+      if(guessed === 0){
+        room.current = (room.current + 1) % room.players.length;
+        io.to(roomCode).emit('guess-result-fail', res);
+        io.to(room.players[room.current].socketId).emit('your-turn');
+      }
       else io.to(roomCode).emit('guess-result-success', res);
     }
   });
