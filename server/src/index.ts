@@ -43,7 +43,7 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
         category: "",
         guessedLetters: new Set<string>(),
         state: "waiting",
-        turnState: "init",
+        turnState: 'result',
         spinPrize: 0
     };
     rooms.set(code, room);
@@ -91,6 +91,8 @@ socket.on('start-game', ({ roomCode, player }) => {
     const room = rooms.get(roomCode);
     if(!room) return;
     if(room.players.length < 2) return;
+    if(player != room.hostId) return;
+    if(room.turnState != 'result') return;
     if(room.round >= room.roundsTotal) io.to(roomCode).emit('end');
     const guessedLayout = [];
     const category = categories[Math.floor(Math.random() * categories.length)];
@@ -112,6 +114,7 @@ socket.on('start-game', ({ roomCode, player }) => {
     guessedLayout: guessedLayout,
     turnState: "init"
     }
+    room.turnState = 'init';
     io.to(roomCode).emit('round-started', state, drawPrize(state.currentPlayer, room));
     const currentPlayer = room.players[room.current];
     io.to(currentPlayer.socketId).emit('your-turn');
@@ -142,6 +145,7 @@ socket.on('start-game', ({ roomCode, player }) => {
       if(!missing){
         updatePoints(room.players[room.current], room, guessed);
         endRound(room, room.players[room.current]);
+        room.turnState = 'result';
         io.to(roomCode).emit('guess-result-end', room.currentPhrase, room.players);
       }
       const res: Result = {
@@ -167,6 +171,7 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(player != room.players[room.current].id) return;
     if(word === room.currentPhrase){
       endRound(room, room.players[room.current]);
+      room.turnState = 'result';
       io.to(roomCode).emit('guess-result-end', word, room.players);
     }
     else{
@@ -223,7 +228,7 @@ app.get('/game/:code/:player', (req, res) => {
     const room = rooms.get(req.params.code);
     const {player, code} = req.params;
     if(!room || !room.players.some(p => p.id === player)) res.send("room not available");
-    else res.render('game', {roomCode: code, player: player});
+    else res.render('game', {roomCode: code, player: player, isHost: room.hostId === player});
 });
 
 server.listen(3000, () => {

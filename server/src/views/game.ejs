@@ -15,6 +15,14 @@
     <input id="word" maxlength="40" placeholder="watchword">
     <button id="guess-phrase" onClick="sendWord()">guess watchword</button>
 </div>
+<div>
+    <button id="next-round" onclick="startNextRound()" hidden>
+        next round
+    </button>
+    <p id="waiting" hidden>
+        waiting for host to start another round...
+    </p>
+</div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -22,6 +30,9 @@
     let guessedLetters = [];
     const roomCode = "<%= roomCode %>";
     const player = "<%= player %>";
+    const isHost = <%= isHost %>;
+    const nextRound = document.getElementById('next-round');
+    const waiting = document.getElementById('waiting');
     const phrase = document.getElementById('phrase');
     const category = document.getElementById('category');
     const yourTurn = document.getElementById('your-turn');
@@ -36,6 +47,9 @@
             failedGuesses.appendChild(li);
         });
     }
+    function startNextRound(){
+        socket.emit('start-round', {roomCode, player});
+    }
     function renderGuessedLayout(layout){
         phrase.innerHTML = '';
         layout.forEach(letter => {
@@ -45,15 +59,21 @@
         });
     }
     function sendLetter(){
-        const letter = document.getElementById('letter').value;
+        const input = document.getElementById('letter');
+        const letter = input.value;
         socket.emit('check-letter', { roomCode, player, letter });
+        input.value = '';
     }
     function sendWord(){
-        const word = document.getElementById('word').value;
+        const input = document.getElementById('word');
+        const word = input.value;
         socket.emit('check-word', { roomCode, player, word });
+        input.value = '';
     }
     socket.on('round-started', (state) => {
         category.textContent = state.category;
+        if(isHost) nextRound.hidden = true;
+        else waiting.hidden = true;
         renderGuessedLayout(state.guessedLayout);
     });
     socket.on('your-turn', () => {
@@ -75,6 +95,8 @@
             playerDiv.textContent = player.nick + ' - ' + player.points +' pkt';
             playerStateH.appendChild(playerDiv);
         });
+        if(isHost) nextRound.hidden = false;
+        else waiting.hidden = false;
     });
      socket.on('already-guessed', () => {
     });
@@ -110,6 +132,17 @@
             playerStateH.appendChild(playerDiv);
         });
     });
+    socket.on('end', () => {
+        wheel.innerHTML = '';
+        failedGuesses.innerHTML = '';
+        roundState.innerHTML = '';
+        const span = document.createElement('span');
+        span.textContent = 'end';
+        wheel.appendChild(span);
+        if(isHost) nextRound.hidden = true;
+        else waiting.hidden = true;
+        yourTurn.hidden = true;
+    });
     socket.emit('join-room', { roomCode, player });
-    socket.emit('start-round', {roomCode, player});
+    if(isHost) socket.emit('start-round', { roomCode, player })
 </script>
