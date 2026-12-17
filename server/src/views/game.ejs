@@ -4,6 +4,7 @@
 </div> 
 <h2>guesses:</h2>
 <div id="failed-guesses"></div>
+<div id="playerStateH"></div>
 <div id="wheel"></div>
 <div id="round-state"></div>
 <div id="your-turn" hidden>
@@ -58,7 +59,7 @@
     socket.on('your-turn', () => {
         yourTurn.hidden = false;
     });
-    socket.on('guess-result-end', (word) => {
+    socket.on('guess-result-end', (word, playerState) => {
         phrase.innerHTML='';
         const span1 = document.createElement('span');
         span1.textContent = 'end of round';
@@ -66,26 +67,48 @@
         span2.textContent = word;
         roundState.appendChild(span1);
         phrase.appendChild(span2);
-        yourTurn.hidden = false;
+        yourTurn.hidden = true;
+
+        playerStateH.innerHTML='';
+        playerState.forEach((player) => {
+            const playerDiv = document.createElement('div');
+            playerDiv.textContent = player.nick + ' - ' + player.points +' pkt';
+            playerStateH.appendChild(playerDiv);
+        });
     });
      socket.on('already-guessed', () => {
     });
-    socket.on('guess-result-fail', (state) => {
+    socket.on('guess-result-fail', (state, prize) => {
+        wheel.innerHTML = '';
+        const span = document.createElement('span');
+        span.textContent = prize;
+        wheel.appendChild(span);
         guessedLetters.push(state.guessedLetter);
         renderGuessedLetters();
         yourTurn.hidden = true;
     });
-    socket.on('guess-word-result-fail', (word) => {
+    socket.on('guess-word-result-fail', (word, prize) => {
+        wheel.innerHTML = '';
+        const span = document.createElement('span');
+        span.textContent = prize;
+        wheel.appendChild(span);
         guessedLetters.push(word);
         renderGuessedLetters();
         yourTurn.hidden = true;
     });
-    socket.on('guess-result-success', (state) => {
+    socket.on('guess-result-success', (state, playerState, prize) => {
         wheel.innerHTML = '';
         renderGuessedLayout(state.guessedLayout);
         const span = document.createElement('span');
-        span.textContent = 'prize drawn by the server';
+        span.textContent = prize;
         wheel.appendChild(span);
+
+        playerStateH.innerHTML = '';
+        playerState.forEach((player) => {
+            const playerDiv = document.createElement('div');
+            playerDiv.textContent = player.nick + ' - ' + player.pointsInRound +' pkt';
+            playerStateH.appendChild(playerDiv);
+        });
     });
     socket.emit('join-room', { roomCode, player });
     socket.emit('start-round', {roomCode, player});

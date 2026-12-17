@@ -37,16 +37,33 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
         players: [host],
         hostId: host.id,
         current: 0,
-        round: 0,
+        round: -1,
         roundsTotal: rounds,
         currentPhrase: "",
         category: "",
         guessedLetters: new Set<string>(),
         state: "waiting",
-        turnState: "init"
+        turnState: "init",
+        spinPrize: 0
     };
     rooms.set(code, room);
     return room;
+}
+
+function drawPrize(player: Player, room: Room): number{
+  const points: number = Math.floor(Math.random() * 100);
+  if(room === null) return 0;
+  room.spinPrize = points;
+  return points;
+}
+function updatePoints(player: Player, room: Room, guessed: number){
+  if(room === null) return;
+  player.pointsInRound += room.spinPrize * guessed;
+}
+
+function endRound(room: Room, winner: Player){
+  winner.points += winner.pointsInRound;
+  room?.players.forEach((p) => p.pointsInRound = 0);
 }
 
 io.on('connection', (socket) => {
@@ -67,11 +84,6 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(room.state !== 'waiting') return;
     if(room.players.length < 2) return;
     room.state = 'playing';
-    const category = categories[Math.floor(Math.random() * categories.length)];
-    const watchwords = Object.values(packages[category]);
-    const watchword = watchwords[Math.floor(Math.random() * watchwords.length)];
-    room.currentPhrase = watchword;
-    room.category = category;
     io.to(roomCode).emit('game-started');
 });
 
@@ -79,21 +91,28 @@ socket.on('start-game', ({ roomCode, player }) => {
     const room = rooms.get(roomCode);
     if(!room) return;
     if(room.players.length < 2) return;
+    if(room.round >= room.roundsTotal) io.to(roomCode).emit('end');
     const guessedLayout = [];
+    const category = categories[Math.floor(Math.random() * categories.length)];
+    const watchwords = Object.values(packages[category]);
+    const watchword = watchwords[Math.floor(Math.random() * watchwords.length)];
+    room.currentPhrase = watchword;
+    room.category = category;
+    room.round++;
     for(let i = 0; i < room.currentPhrase.length; i++){
         if(room.currentPhrase[i] === ' ') guessedLayout[i] = room.currentPhrase[i];
         else guessedLayout[i] = '_';
       }
     const state : RoundState = {
     currentPlayer: room.players[0], //in the future it would probably be nice to randomize it
-    round: 0,
+    round: room.round,
     roundsTotal: room.roundsTotal,
     category: room.category,
     guessedLetters: [],
     guessedLayout: guessedLayout,
     turnState: "init"
     }
-    io.to(roomCode).emit('round-started', state);
+    io.to(roomCode).emit('round-started', state, drawPrize(state.currentPlayer, room));
     const currentPlayer = room.players[room.current];
     io.to(currentPlayer.socketId).emit('your-turn');
   });
@@ -120,7 +139,11 @@ socket.on('start-game', ({ roomCode, player }) => {
           missing = true;
         }
       }
-      if(!missing) io.to(roomCode).emit('guess-result-end', room.currentPhrase);
+      if(!missing){
+        updatePoints(room.players[room.current], room, guessed);
+        endRound(room, room.players[room.current]);
+        io.to(roomCode).emit('guess-result-end', room.currentPhrase, room.players);
+      }
       const res: Result = {
         guessedLetter: letter,
         guessedLayout: guessedLayout,
@@ -128,10 +151,13 @@ socket.on('start-game', ({ roomCode, player }) => {
       }
       if(guessed === 0){
         room.current = (room.current + 1) % room.players.length;
-        io.to(roomCode).emit('guess-result-fail', res);
+        io.to(roomCode).emit('guess-result-fail', res, drawPrize(room.players[room.current], room));
         io.to(room.players[room.current].socketId).emit('your-turn');
       }
-      else io.to(roomCode).emit('guess-result-success', res);
+      else{
+        updatePoints(room.players[room.current], room, guessed);
+        io.to(roomCode).emit('guess-result-success', res, room.players, drawPrize(room.players[room.current], room));
+      }
     }
   });
   socket.on('check-word', ({ roomCode, player, word }) => {
@@ -139,13 +165,15 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(!room) return;
     if(room.players.length < 2) return;
     if(player != room.players[room.current].id) return;
-    if(word === room.currentPhrase) io.to(roomCode).emit('guess-result-end', word);
+    if(word === room.currentPhrase){
+      endRound(room, room.players[room.current]);
+      io.to(roomCode).emit('guess-result-end', word, room.players);
+    }
     else{
       room.current = (room.current + 1) % room.players.length;
-        io.to(roomCode).emit('guess-word-result-fail', word);
+        io.to(roomCode).emit('guess-word-result-fail', word, drawPrize(room.players[room.current], room));
         io.to(room.players[room.current].socketId).emit('your-turn');
     }
-    
   });
   socket.on('disconnect', () => {
     console.log('user disconnected');
@@ -167,7 +195,8 @@ app.post('/create', (req, res) => {
       id: randomUUID(),
       nick: nick? nick : 'anonymous',
       socketId: "",
-      points: 0
+      points: 0,
+      pointsInRound: 0
     };
     console.log("send");
     const room: Room = createRoom(roomName, Number(roundNumber), host);
@@ -183,7 +212,8 @@ app.post('/join/:code', (req, res) => {
         id: randomUUID(),
         nick: nick? nick : 'anonymous',
         socketId: '',
-        points: 0
+        points: 0,
+        pointsInRound: 0
     };
     room.players.push(player);
     res.render('room', {room: room, player: player.id, isHost: room.hostId === player.id});

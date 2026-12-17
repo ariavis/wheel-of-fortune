@@ -3,6 +3,7 @@ export type Player = {
     nick: string;
     socketId: string;
     points: number;
+    pointsInRound: number
 }
 
 export type Room = {
@@ -18,6 +19,7 @@ export type Room = {
     guessedLetters: Set<string>;
     state: "waiting" | "playing" | "finished";
     turnState: "init" | "spin" | "guess" | "result";
+    spinPrize: number
 } | null
 
 export type RoundState = {
