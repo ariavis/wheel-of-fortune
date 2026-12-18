@@ -4,10 +4,16 @@ import { Server } from 'socket.io';
 import type { Room, Player, RoundState, Result } from './types/room.ts';
 import expressLayouts from 'express-ejs-layouts';
 import { randomBytes, randomUUID } from "node:crypto";
+import path from 'path';
+import { fileURLToPath } from 'url';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 const server = createServer(app);
+app.use('/css', express.static(path.join(__dirname, '../css')));
 app.set('view engine', 'ejs');
+//app.set('views', path.join(__dirname, '../views'));
 app.use(express.urlencoded({ extended: true }));
 const io = new Server(server);
 export const rooms = new Map<string, Room>();
@@ -51,7 +57,7 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
 }
 
 function drawPrize(player: Player, room: Room): number{
-  const points: number = Math.floor(Math.random() * 100);
+  const points: number = Math.floor(Math.random() * 12);
   if(room === null) return 0;
   room.spinPrize = points;
   return points;

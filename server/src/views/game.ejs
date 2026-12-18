@@ -1,3 +1,6 @@
+<head>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
 <div id="game">
     <h2 id="category"></h2>
     <h1 id="phrase"></h1>
@@ -6,6 +9,23 @@
 <div id="failed-guesses"></div>
 <div id="playerStateH"></div>
 <div id="wheel"></div>
+<fieldset class="ui-wheel-of-fortune">
+  <ul>
+    <li>$1000</li>
+    <li>$2000</li>
+    <li>$3000</li>
+    <li>$4000</li>
+    <li>$5000</li>
+    <li>$6000</li>
+    <li>$7000</li>
+    <li>$8000</li>
+    <li>$9000</li>
+    <li>$10000</li>
+    <li>$11000</li>
+    <li>$12000</li>
+  </ul>
+  <button type="button">SPIN</button>
+</fieldset>
 <div id="round-state"></div>
 <div id="your-turn" hidden>
     <h2>your turn!</h2>
@@ -131,6 +151,7 @@
             playerDiv.textContent = player.nick + ' - ' + player.pointsInRound +' pkt';
             playerStateH.appendChild(playerDiv);
         });
+        spinWheel(prize);
     });
     socket.on('end', () => {
         wheel.innerHTML = '';
@@ -145,4 +166,26 @@
     });
     socket.emit('join-room', { roomCode, player });
     if(isHost) socket.emit('start-round', { roomCode, player })
+
+        const node = document.querySelector('.ui-wheel-of-fortune');
+        const spin = node?.querySelector('button');
+        const whee = node?.querySelector('ul');
+        let animation;
+        let previousEndDegree = 0;
+        function spinWheel(prize){
+            if(animation) animation.cancel();
+            const randomAdditionalDegrees = 360 / 12 * prize + 1800;
+            const newEndDegree = randomAdditionalDegrees;
+            animation = whee.animate([
+            { transform: `rotate(${previousEndDegree}deg)` },
+            { transform: `rotate(${newEndDegree}deg)` }
+            ], {
+            duration: 4000,
+            direction: 'normal',
+            easing: 'cubic-bezier(0.440, -0.205, 0.000, 1.130)',
+            fill: 'forwards',
+            iterations: 1
+            });
+            previousEndDegree = newEndDegree;
+        }
 </script>
