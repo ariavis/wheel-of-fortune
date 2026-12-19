@@ -75,3 +75,51 @@ body {
   font-family: system-ui, sans-serif;
   padding: 5cqi;
 }
+
+#phrase {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+}
+.letter {
+    width: 48px;
+    height: 58px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: white;
+    color: #222;
+    font-size: 32px;
+    font-weight: bold;
+    border: 2px solid #ddd;
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+.space {
+  width: 48px;
+  height: 58px;
+  box-sizing: border-box;
+}
+
+.letter.revealed {
+    animation: revealLetter 1s ease-out both;
+}
+
+@keyframes revealLetter {
+    from {
+        background-color: #c94cff;
+        color: transparent;
+        transform: rotateY(180deg);
+    }
+
+    to {
+        background-color: white;
+        color: #222;
+        transform: rotateY(0deg);
+    }
+}

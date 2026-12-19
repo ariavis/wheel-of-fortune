@@ -72,9 +72,27 @@
     }
     function renderGuessedLayout(layout){
         phrase.innerHTML = '';
+        let delay = 1;
         layout.forEach(letter => {
             const span = document.createElement('span');
-            span.textContent = letter === '_'? '_': letter;
+            span.textContent = letter.content === '_'? ' ': letter.content;
+            if(letter.content != ' ') span.classList.add('letter');
+            else span.classList.add('space');
+            phrase.appendChild(span);
+            if(letter.content !== '_' && letter.new){
+                span.classList.add('revealed');
+                span.style.animationDelay = `${delay * 200}ms`;
+                delay++;
+            }
+        });
+    }
+    function renderPhrase(layout){
+        phrase.innerHTML = '';
+        layout.forEach((letter, index) => {
+            const span = document.createElement('span');
+            span.textContent = letter;
+            phrase.appendChild(span);
+            span.classList.add('letter');
             phrase.appendChild(span);
         });
     }
@@ -111,7 +129,7 @@
         roundState.appendChild(span1);
         phrase.appendChild(span2);
         yourTurn.hidden = true;
-
+        renderPhrase(word);
         playerStateH.innerHTML='';
         playerState.forEach((player) => {
             const playerDiv = document.createElement('div');

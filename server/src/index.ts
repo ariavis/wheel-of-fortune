@@ -1,7 +1,7 @@
 import express from 'express';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
-import type { Room, Player, RoundState, Result } from './types/room.ts';
+import type { Room, Player, RoundState, Result, Letter } from './types/room.ts';
 import expressLayouts from 'express-ejs-layouts';
 import { randomBytes, randomUUID } from "node:crypto";
 import path from 'path';
@@ -101,17 +101,17 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(player != room.hostId) return;
     if(room.turnState != 'result') return;
     if(room.round >= room.roundsTotal) io.to(roomCode).emit('end');
-    const guessedLayout = [];
     const category = categories[Math.floor(Math.random() * categories.length)];
     const watchwords = Object.values(packages[category]);
     const watchword = watchwords[Math.floor(Math.random() * watchwords.length)];
     room.currentPhrase = watchword;
     room.category = category;
     room.round++;
-    for(let i = 0; i < room.currentPhrase.length; i++){
-        if(room.currentPhrase[i] === ' ') guessedLayout[i] = room.currentPhrase[i];
-        else guessedLayout[i] = '_';
-      }
+    const guessedLayout: Letter[] = Array.from(room.currentPhrase,
+      letter => ({
+          content: letter === ' ' ? ' ' : '_',
+          new: false
+      }));
     const state : RoundState = {
     currentPlayer: room.players[0], //in the future it would probably be nice to randomize it
     round: room.round,
@@ -136,25 +136,28 @@ socket.on('start-game', ({ roomCode, player }) => {
     else if(room.turnState != 'guess') return;
     else if(room.guessedLetters.has(letter)) io.to(roomCode).emit('already-guessed');
     else{
-      const guessedLayout = [];
+      const guessedLayout: Letter[] = Array.from(room.currentPhrase,
+      letter => ({
+          content: letter === ' ' ? ' ' : '_',
+          new: false
+      }));
       let guessed = 0;
       let missing = false;
       for(let i = 0; i < room.currentPhrase.length; i++){
+        let newLetter = false;
         if(room.currentPhrase[i] === letter){
           guessed++;
           room.guessedLetters.add(letter);
+          newLetter = true;
         }
-        if(room.currentPhrase[i] === ' ' || room.guessedLetters.has(room.currentPhrase[i])) guessedLayout[i] = room.currentPhrase[i];
+        if(room.currentPhrase[i] === ' ' || room.guessedLetters.has(room.currentPhrase[i])){
+          guessedLayout[i].content = room.currentPhrase[i];
+          guessedLayout[i].new = newLetter;
+        }
         else{
-          guessedLayout[i] = '_';
+          guessedLayout[i].content = '_';
           missing = true;
         }
-      }
-      if(!missing){
-        updatePoints(room.players[room.current], room, guessed);
-        endRound(room, room.players[room.current]);
-        room.turnState = 'result';
-        io.to(roomCode).emit('guess-result-end', room.currentPhrase, room.players);
       }
       const res: Result = {
         guessedLetter: letter,
@@ -170,6 +173,12 @@ socket.on('start-game', ({ roomCode, player }) => {
       else{
         updatePoints(room.players[room.current], room, guessed);
         io.to(roomCode).emit('guess-result-success', res, room.players);
+      }
+      if(!missing){
+        //updatePoints(room.players[room.current], room, guessed);
+        endRound(room, room.players[room.current]);
+        room.turnState = 'result';
+        io.to(roomCode).emit('guess-result-end', room.currentPhrase, room.players);
       }
     }
   });

@@ -28,12 +28,17 @@ export type RoundState = {
     roundsTotal: number,
     category: string,
     guessedLetters: string[],
-    guessedLayout: string[],
+    guessedLayout: Letter[],
     turnState: "init" | "spin" | "guess" | "result";
 }
 
 export type Result = {
     guessedLetter: string,
-    guessedLayout: string[],
+    guessedLayout: Letter[],
     guessedQuantity: number
+}
+
+export type Letter = {
+    content: string,
+    new: boolean,
 }
