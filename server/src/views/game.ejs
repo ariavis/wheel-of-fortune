@@ -24,7 +24,7 @@
     <li>$11000</li>
     <li>$12000</li>
   </ul>
-  <button type="button">SPIN</button>
+  <button type="button" onClick="spinClicked()">SPIN</button>
 </fieldset>
 <div id="round-state"></div>
 <div id="your-turn" hidden>
@@ -90,6 +90,9 @@
         socket.emit('check-word', { roomCode, player, word });
         input.value = '';
     }
+    function spinClicked(){
+        socket.emit('spin-wheel', { roomCode, player });
+    }
     socket.on('round-started', (state) => {
         category.textContent = state.category;
         if(isHost) nextRound.hidden = true;
@@ -120,38 +123,24 @@
     });
      socket.on('already-guessed', () => {
     });
-    socket.on('guess-result-fail', (state, prize) => {
-        wheel.innerHTML = '';
-        const span = document.createElement('span');
-        span.textContent = prize;
-        wheel.appendChild(span);
+    socket.on('guess-result-fail', (state) => {
         guessedLetters.push(state.guessedLetter);
         renderGuessedLetters();
         yourTurn.hidden = true;
     });
-    socket.on('guess-word-result-fail', (word, prize) => {
-        wheel.innerHTML = '';
-        const span = document.createElement('span');
-        span.textContent = prize;
-        wheel.appendChild(span);
+    socket.on('guess-word-result-fail', (word) => {
         guessedLetters.push(word);
         renderGuessedLetters();
         yourTurn.hidden = true;
     });
-    socket.on('guess-result-success', (state, playerState, prize) => {
-        wheel.innerHTML = '';
+    socket.on('guess-result-success', (state, playerState) => {
         renderGuessedLayout(state.guessedLayout);
-        const span = document.createElement('span');
-        span.textContent = prize;
-        wheel.appendChild(span);
-
         playerStateH.innerHTML = '';
         playerState.forEach((player) => {
             const playerDiv = document.createElement('div');
             playerDiv.textContent = player.nick + ' - ' + player.pointsInRound +' pkt';
             playerStateH.appendChild(playerDiv);
         });
-        spinWheel(prize);
     });
     socket.on('end', () => {
         wheel.innerHTML = '';
@@ -164,6 +153,17 @@
         else waiting.hidden = true;
         yourTurn.hidden = true;
     });
+    socket.on('spin-wheel', (prize) => {
+        wheel.innerHTML = '';
+        const span1 = document.createElement('span');
+        span1.textContent = prize;
+        wheel.appendChild(span1);
+        roundState.innerHTML = '';
+        const span2 = document.createElement('span');
+        span2.textContent = 'spin';
+        roundState.appendChild(span2);
+        spinWheel(prize);
+    });
     socket.emit('join-room', { roomCode, player });
     if(isHost) socket.emit('start-round', { roomCode, player })
 
@@ -174,7 +174,7 @@
         let previousEndDegree = 0;
         function spinWheel(prize){
             if(animation) animation.cancel();
-            const randomAdditionalDegrees = 360 / 12 * prize + 1800;
+            const randomAdditionalDegrees = 360 / 12 * prize;
             const newEndDegree = randomAdditionalDegrees;
             animation = whee.animate([
             { transform: `rotate(${previousEndDegree}deg)` },
