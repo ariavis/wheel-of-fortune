@@ -21,6 +21,7 @@ const packages = {
   przedmiot: ['uchwyt rowerowy na budyń'],
   serial: ['klinika samotnego sera'],
 }
+const prizes = [4000, 3000, 2000, 1000, 12000, 11000, 10000, 9000, 8000, 7000, 6000, 5000];
 const categories = Object.keys(packages) as (keyof typeof packages)[];
 
 function createCode(name: string): string {
@@ -57,10 +58,10 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
 }
 
 function drawPrize(player: Player, room: Room): number{
-  const points: number = Math.floor(Math.random() * 12);
+  const index: number = Math.floor(Math.random() * 12);
   if(room === null) return 0;
-  room.spinPrize = points;
-  return points;
+  room.spinPrize = prizes[index];
+  return index;
 }
 function updatePoints(player: Player, room: Room, guessed: number){
   if(room === null) return;
