@@ -123,3 +123,43 @@ body {
         transform: rotateY(0deg);
     }
 }
+
+#amount-animation {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.amount-decrease {
+    position: absolute;
+    color: #e85050;
+    font-size: 48px;
+    font-weight: bold;
+    white-space: nowrap;
+    animation: floatAmount 1.2s ease-out forwards;
+    z-index: 1;
+}
+
+.amount-increase {
+    position: absolute;
+    color: #59c65f;
+    font-size: 48px;
+    font-weight: bold;
+    white-space: nowrap;
+    animation: floatAmount 2s ease-out forwards;
+    z-index: 9999;
+}
+
+@keyframes floatAmount {
+    from {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+
+    to {
+        opacity: 0;
+        transform: translate(-50%, -60px);
+    }
+}

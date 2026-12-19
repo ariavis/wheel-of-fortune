@@ -8,6 +8,7 @@
 <h2>guesses:</h2>
 <div id="failed-guesses"></div>
 <div id="playerStateH"></div>
+<div id="amount-animation"></div>
 <div id="wheel"></div>
 <fieldset class="ui-wheel-of-fortune">
   <ul>
@@ -30,10 +31,12 @@
 <div id="your-turn" hidden>
     <h2>your turn!</h2>
 
-    <input id="letter" maxlength="1" placeholder="letter">
+    <input id="letter" maxlength="1" placeholder="consonant">
     <button id="guess-letter" onClick="sendLetter()">guess letter</button>
     <input id="word" maxlength="40" placeholder="watchword">
     <button id="guess-phrase" onClick="sendWord()">guess watchword</button>
+    <input id="vowel" maxlength="1" placeholder="vowel">
+    <button id="guess-vowel" onClick="sendVowel()">buy vowel</button>
 </div>
 <div>
     <button id="next-round" onclick="startNextRound()" hidden>
@@ -106,6 +109,12 @@
         const input = document.getElementById('word');
         const word = input.value;
         socket.emit('check-word', { roomCode, player, word });
+        input.value = '';
+    }
+    function sendVowel(){
+        const input = document.getElementById('vowel');
+        const vowel = input.value;
+        socket.emit('check-vowel', { roomCode, player, vowel });
         input.value = '';
     }
     function spinClicked(){
@@ -181,6 +190,20 @@
         span2.textContent = 'spin';
         roundState.appendChild(span2);
         spinWheel(prize);
+    });
+    socket.on('decrease-amount', (cost) => {
+        const animation = document.createElement('span');
+        animation.textContent = '-' + cost +'$';
+        animation.classList.add('amount-decrease');
+        document.getElementById('amount-animation').appendChild(animation);
+        animation.addEventListener('animationend', () => {animation.remove();});
+    });
+    socket.on('increase-amount', (cost) => {
+        const animation = document.createElement('span');
+        animation.textContent = '+' + cost +'$';
+        animation.classList.add('amount-increase');
+        document.getElementById('amount-animation').appendChild(animation);
+        animation.addEventListener('animationend', () => {animation.remove();});
     });
     socket.emit('join-room', { roomCode, player });
     if(isHost) socket.emit('start-round', { roomCode, player })

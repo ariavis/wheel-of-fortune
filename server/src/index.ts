@@ -22,6 +22,8 @@ const packages = {
   serial: ['klinika samotnego sera'],
 }
 const prizes = [4000, 3000, 2000, 1000, 12000, 11000, 10000, 9000, 8000, 7000, 6000, 5000];
+const vowels = new Set<string>(['a', 'ą', 'e', 'ę', 'i', 'o', 'ó', 'u', 'y']);
+const vowelCost = 250;
 const categories = Object.keys(packages) as (keyof typeof packages)[];
 
 function createCode(name: string): string {
@@ -72,6 +74,7 @@ function endRound(room: Room, winner: Player){
   winner.points += winner.pointsInRound;
   room?.players.forEach((p) => p.pointsInRound = 0);
 }
+function isVowel(letter: string): boolean {return vowels.has(letter.toLowerCase())}
 
 io.on('connection', (socket) => {
   console.log('a user connected');
@@ -135,6 +138,7 @@ socket.on('start-game', ({ roomCode, player }) => {
     else if(player != room.players[room.current].id) return;
     else if(room.turnState != 'spin') return;
     else if(room.guessedLetters.has(letter)) io.to(roomCode).emit('already-guessed');
+    else if(isVowel(letter)) io.to(roomCode).emit('not-consonant');
     else{
       const guessedLayout: Letter[] = Array.from(room.currentPhrase,
       letter => ({
@@ -172,10 +176,67 @@ socket.on('start-game', ({ roomCode, player }) => {
       }
       else{
         updatePoints(room.players[room.current], room, guessed);
+        io.to(room.players[room.current].socketId).emit('increase-amount', guessed * room.spinPrize);
         io.to(roomCode).emit('guess-result-success', res, room.players);
       }
       if(!missing){
         //updatePoints(room.players[room.current], room, guessed);
+        endRound(room, room.players[room.current]);
+        room.turnState = 'result';
+        io.to(roomCode).emit('guess-result-end', room.currentPhrase, room.players);
+      }
+    }
+  });
+  socket.on('check-vowel', ({ roomCode, player, vowel}) => {
+    console.log('guessed: ', vowel);
+    if(vowel.length != 1) return;
+    const room = rooms.get(roomCode);
+    if(!room) return;
+    else if(room.players.length < 2) return;
+    else if(player != room.players[room.current].id) return;
+    else if(room.turnState != 'init') return;
+    else if(room.guessedLetters.has(vowel)) io.to(roomCode).emit('already-guessed');
+    else if(room.players[room.current].pointsInRound < vowelCost) io.to(roomCode).emit('insufficient-funds');
+    else if(!isVowel(vowel)) io.to(roomCode).emit('not-vowel');
+    else{
+      room.players[room.current].pointsInRound -= vowelCost;
+      io.to(room.players[room.current].socketId).emit('decrease-amount', vowelCost);
+      const guessedLayout: Letter[] = Array.from(room.currentPhrase,
+      letter => ({
+          content: letter === ' ' ? ' ' : '_',
+          new: false
+      }));
+      let guessed = 0;
+      let missing = false;
+      for(let i = 0; i < room.currentPhrase.length; i++){
+        let newLetter = false;
+        if(room.currentPhrase[i] === vowel){
+          guessed++;
+          room.guessedLetters.add(vowel);
+          newLetter = true;
+        }
+        if(room.currentPhrase[i] === ' ' || room.guessedLetters.has(room.currentPhrase[i])){
+          guessedLayout[i].content = room.currentPhrase[i];
+          guessedLayout[i].new = newLetter;
+        }
+        else{
+          guessedLayout[i].content = '_';
+          missing = true;
+        }
+      }
+      const res: Result = {
+        guessedLetter: vowel,
+        guessedLayout: guessedLayout,
+        guessedQuantity: guessed
+      }
+      room.turnState = 'init';
+      if(guessed === 0){
+        room.current = (room.current + 1) % room.players.length;
+        io.to(roomCode).emit('guess-result-fail', res,);
+        io.to(room.players[room.current].socketId).emit('your-turn');
+      }
+      else io.to(roomCode).emit('guess-result-success', res, room.players);
+      if(!missing){
         endRound(room, room.players[room.current]);
         room.turnState = 'result';
         io.to(roomCode).emit('guess-result-end', room.currentPhrase, room.players);
