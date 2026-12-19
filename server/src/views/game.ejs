@@ -86,15 +86,15 @@
             }
         });
     }
-    function renderPhrase(layout){
+    function renderPhrase(word){
         phrase.innerHTML = '';
-        layout.forEach((letter, index) => {
+        for(let i = 0; i < word.length; i++){
             const span = document.createElement('span');
-            span.textContent = letter;
+            span.textContent = word[i];
+            if(word[i] != ' ') span.classList.add('letter');
+            else span.classList.add('space');
             phrase.appendChild(span);
-            span.classList.add('letter');
-            phrase.appendChild(span);
-        });
+        }
     }
     function sendLetter(){
         const input = document.getElementById('letter');
