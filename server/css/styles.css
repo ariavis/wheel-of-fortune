@@ -306,7 +306,7 @@ body {
     }
 }
 
-#your-turn {
+.turn-panel {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -368,6 +368,8 @@ body {
     cursor: pointer;
     box-shadow: 0 4px 0 #160d20;
     transition: 0.15s ease;
+    width: fit-content;
+    align-self: center;
 }
 
 #your-turn button:hover,
@@ -382,13 +384,44 @@ body {
     transform: translateY(2px);
     box-shadow: none;
 }
-
+[hidden] {
+    display: none !important;
+}
 
 #playerStateH {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    width: 100%;
+    margin: 20px auto;
+}
+
+#failed-guesses {
     display: flex;
     justify-content: center;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 10px;
+    width: 100%;
+    margin: 20px auto;
+    padding: 0;
+}
+
+#failed-guesses li {
+    list-style: none;
+    flex: 0 0 auto;
+    width: fit-content;
+    min-width: 45px;
+    max-width: 100%;
+    padding: 10px 16px;
+    background: var(--purple);
+    border: 2px solid var(--gold);
+    border-radius: 8px;
+    color: var(--white);
+    font-size: 18px;
+    font-weight: bold;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 
 .player-card {
@@ -399,6 +432,7 @@ body {
     padding: 12px 20px;
     box-shadow: 0 4px 0 var(--purple);
     text-align: center;
+    height: fit-content;
 }
 
 .message {
@@ -419,4 +453,8 @@ body {
 
 .message.success {
     color: #8aff91;
+}
+.main {
+    display: grid;
+    grid-template-columns: 1fr 3fr 1fr;
 }

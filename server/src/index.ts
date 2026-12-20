@@ -86,17 +86,17 @@ function handleIndex(room: Room, index: number){
   else if(prizes[index] === 'bankrupt'){
     player.pointsInRound = 0;
     room.spinPrize = 0;
-    io.to(room.players[room.current].socketId).emit('lose-turn');
     room.current = (room.current + 1) % room.players.length;
     room.turnState = 'init';
     io.to(room.code).emit('update-state', room.players);
     io.to(room.players[room.current].socketId).emit('your-turn');
+    io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
   }
   else{
-    io.to(room.players[room.current].socketId).emit('lose-turn');
     room.current = (room.current + 1) % room.players.length;
     room.turnState = 'init';
     io.to(room.players[room.current].socketId).emit('your-turn');
+    io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
   }
 }
 io.on('connection', (socket) => {
@@ -156,6 +156,7 @@ socket.on('start-game', ({ roomCode, player }) => {
     io.to(roomCode).emit('round-started', state, room.players);
     const currentPlayer = room.players[room.current];
     io.to(currentPlayer.socketId).emit('your-turn');
+    io.to(room.code).except(currentPlayer.socketId).emit('lose-turn', currentPlayer);
   });
   socket.on('check-letter', ({ roomCode, player, letter}) => {
     console.log('guessed: ', letter);
@@ -200,15 +201,18 @@ socket.on('start-game', ({ roomCode, player }) => {
       }
       room.turnState = 'init';
       if(guessed === 0){
+        io.to(room.players[room.current].socketId).emit('lose-turn');
         room.current = (room.current + 1) % room.players.length;
-        io.to(roomCode).emit('guess-result-fail', res,);
+        io.to(roomCode).emit('guess-result-fail', res);
         io.to(room.players[room.current].socketId).emit('your-turn');
+        io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
       }
       else{
         updatePoints(room.players[room.current], room, guessed);
         io.to(room.players[room.current].socketId).emit('increase-amount', guessed * room.spinPrize);
         io.to(roomCode).emit('guess-result-success', res, room.players);
         io.to(room.players[room.current].socketId).emit('your-turn');
+        io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
         if(!consonantLeft) io.to(roomCode).emit('no-consonants-left');
       }
       if(!missing){
@@ -265,14 +269,17 @@ socket.on('start-game', ({ roomCode, player }) => {
       }
       room.turnState = 'init';
       if(guessed === 0){
+        io.to(room.players[room.current].socketId).emit('lose-turn');
         room.current = (room.current + 1) % room.players.length;
-        io.to(roomCode).emit('guess-result-fail', res,);
+        io.to(roomCode).emit('guess-result-fail', res);
         io.to(room.players[room.current].socketId).emit('your-turn');
+        io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
       }
       else{
         io.to(roomCode).emit('guess-result-success', res, room.players);
         if(!vowelLeft) io.to(roomCode).emit('no-vowels-left', res, room.players);
         io.to(room.players[room.current].socketId).emit('your-turn');
+        io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
       }
       if(!missing){
         endRound(room, room.players[room.current]);
@@ -293,10 +300,12 @@ socket.on('start-game', ({ roomCode, player }) => {
       io.to(roomCode).emit('guess-result-end', word, room.players);
     }
     else{
+      io.to(room.players[room.current].socketId).emit('lose-turn');
       room.current = (room.current + 1) % room.players.length;
       room.turnState = 'init';
       io.to(roomCode).emit('guess-word-result-fail', word);
       io.to(room.players[room.current].socketId).emit('your-turn');
+      io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
     }
   });
   socket.on('spin-wheel', ({ roomCode, player }) => {
