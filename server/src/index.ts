@@ -153,7 +153,7 @@ socket.on('start-game', ({ roomCode, player }) => {
     turnState: 'init'
     }
     room.turnState = 'init';
-    io.to(roomCode).emit('round-started', state);
+    io.to(roomCode).emit('round-started', state, room.players);
     const currentPlayer = room.players[room.current];
     io.to(currentPlayer.socketId).emit('your-turn');
   });

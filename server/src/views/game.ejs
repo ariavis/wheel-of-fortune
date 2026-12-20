@@ -10,10 +10,18 @@
 <div id="playerStateH"></div>
 <div id="amount-animation"></div>
 <div id="wheel"></div>
-<fieldset class="ui-wheel-of-fortune">
-  <ul id="wheel-fields"></ul>
-  <button id="spin-button" type="button" onClick="spinClicked()" hidden>SPIN</button>
-</fieldset>
+<div class="fortune-wheel">
+    <div class="back-wheel"></div>
+    <div class="arrow"></div>
+    <fieldset class="ui-wheel-of-fortune">
+        <ul id="wheel-fields"></ul>
+        <button id="spin-button" type="button"
+            onclick="spinClicked()" hidden>
+            SPIN
+        </button>
+    </fieldset>
+</div>
+
 <div id="round-state"></div>
 <div id="message" hidden></div>
 <div id="your-turn" hidden>
@@ -140,12 +148,17 @@
     function updatePlayerState(playerState){
         playerStateH.innerHTML = '';
         playerState.forEach((player) => {
-            const playerDiv = document.createElement('div');
-            playerDiv.textContent = player.nick + ' - ' + player.pointsInRound +' pkt';
-            playerStateH.appendChild(playerDiv);
-        });
+        const playerDiv = document.createElement('div');
+        playerDiv.classList.add('player-card');
+        const name = document.createElement('div');
+        name.textContent = player.nick;
+        const score = document.createElement('h2');
+        score.textContent = player.pointsInRound + '$';
+        playerDiv.append(name, score);
+        playerStateH.appendChild(playerDiv);
+    });
     }
-    socket.on('round-started', (state) => {
+    socket.on('round-started', (state, players) => {
         category.textContent = state.category;
         if(isHost) nextRound.hidden = true;
         else waiting.hidden = true;
@@ -156,6 +169,7 @@
         guessedLetters = [];
         failedGuesses.innerHTML = '';
         roundState.innerHTML = '';
+        updatePlayerState(players);
     });
     socket.on('your-turn', () => {
         yourTurn.hidden = false;
