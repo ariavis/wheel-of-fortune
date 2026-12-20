@@ -81,6 +81,7 @@ function handleIndex(room: Room, index: number){
   if(typeof prizes[index] === 'number'){
     room.spinPrize = prizes[index];
     room.turnState = 'spin';
+    io.to(room.code).emit('guess-enabled', room.players);
   }
   else if(prizes[index] === 'bankrupt'){
     player.pointsInRound = 0;
@@ -130,6 +131,7 @@ socket.on('start-game', ({ roomCode, player }) => {
       io.to(roomCode).emit('end');
       return;
     }
+    room.guessedLetters.clear();
     const category = categories[Math.floor(Math.random() * categories.length)];
     const watchwords = Object.values(packages[category]);
     const watchword = watchwords[Math.floor(Math.random() * watchwords.length)];
@@ -142,7 +144,7 @@ socket.on('start-game', ({ roomCode, player }) => {
           new: false
       }));
     const state : RoundState = {
-    currentPlayer: room.players[0], //in the future it would probably be nice to randomize it
+    currentPlayer: room.players[room.current], //in the future it would probably be nice to randomize it
     round: room.round,
     roundsTotal: room.roundsTotal,
     category: room.category,
@@ -163,8 +165,8 @@ socket.on('start-game', ({ roomCode, player }) => {
     else if(room.players.length < 2) return;
     else if(player != room.players[room.current].id) return;
     else if(room.turnState != 'spin') return;
-    else if(room.guessedLetters.has(letter)) io.to(roomCode).emit('already-guessed');
-    else if(isVowel(letter)) io.to(roomCode).emit('not-consonant');
+    else if(room.guessedLetters.has(letter)) io.to(room.players[room.current].socketId).emit('already-guessed');
+    else if(isVowel(letter)) io.to(room.players[room.current].socketId).emit('not-consonant');
     else{
       const guessedLayout: Letter[] = Array.from(room.currentPhrase,
       letter => ({
@@ -175,10 +177,10 @@ socket.on('start-game', ({ roomCode, player }) => {
       let consonantLeft = false;
       let missing = false;
       for(let i = 0; i < room.currentPhrase.length; i++){
+        room.guessedLetters.add(letter);
         let newLetter = false;
         if(room.currentPhrase[i] === letter){
           guessed++;
-          room.guessedLetters.add(letter);
           newLetter = true;
         }
         if(room.currentPhrase[i] === ' ' || room.guessedLetters.has(room.currentPhrase[i])){
@@ -225,9 +227,9 @@ socket.on('start-game', ({ roomCode, player }) => {
     else if(room.players.length < 2) return;
     else if(player != room.players[room.current].id) return;
     else if(room.turnState != 'init') return;
-    else if(room.guessedLetters.has(vowel)) io.to(roomCode).emit('already-guessed');
-    else if(room.players[room.current].pointsInRound < vowelCost) io.to(roomCode).emit('insufficient-funds');
-    else if(!isVowel(vowel)) io.to(roomCode).emit('not-vowel');
+    else if(room.guessedLetters.has(vowel)) io.to(room.players[room.current].socketId).emit('already-guessed');
+    else if(room.players[room.current].pointsInRound < vowelCost) io.to(room.players[room.current].socketId).emit('insufficient-funds');
+    else if(!isVowel(vowel)) io.to(room.players[room.current].socketId).emit('not-vowel');
     else{
       room.players[room.current].pointsInRound -= vowelCost;
       io.to(room.players[room.current].socketId).emit('decrease-amount', vowelCost);
@@ -240,10 +242,10 @@ socket.on('start-game', ({ roomCode, player }) => {
       let vowelLeft = false;
       let missing = false;
       for(let i = 0; i < room.currentPhrase.length; i++){
+        room.guessedLetters.add(vowel);
         let newLetter = false;
         if(room.currentPhrase[i] === vowel){
           guessed++;
-          room.guessedLetters.add(vowel);
           newLetter = true;
         }
         if(room.currentPhrase[i] === ' ' || room.guessedLetters.has(room.currentPhrase[i])){
@@ -270,6 +272,7 @@ socket.on('start-game', ({ roomCode, player }) => {
       else{
         io.to(roomCode).emit('guess-result-success', res, room.players);
         if(!vowelLeft) io.to(roomCode).emit('no-vowels-left', res, room.players);
+        io.to(room.players[room.current].socketId).emit('your-turn');
       }
       if(!missing){
         endRound(room, room.players[room.current]);

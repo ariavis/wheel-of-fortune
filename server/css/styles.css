@@ -163,3 +163,23 @@ body {
         transform: translate(-50%, -60px);
     }
 }
+
+.message {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1;
+    padding: 14px 22px;
+    border-radius: 10px;
+    font-weight: 600;
+    box-shadow: 0 4px 15px #0003;
+}
+
+.message.error {
+    color: #e85050;
+}
+
+.message.success {
+    color: #59c65f;
+}

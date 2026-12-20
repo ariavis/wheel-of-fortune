@@ -15,9 +15,9 @@
   <button id="spin-button" type="button" onClick="spinClicked()" hidden>SPIN</button>
 </fieldset>
 <div id="round-state"></div>
+<div id="message" hidden></div>
 <div id="your-turn" hidden>
     <h2>your turn!</h2>
-
     <div id="letter-guess" hidden>
         <input id="letter" maxlength="1" placeholder="consonant">
         <button id="guess-letter" onClick="sendLetter()">guess letter</button>
@@ -53,6 +53,7 @@
     const guessWord = document.getElementById('word-guess');
     const buyVowel = document.getElementById('buy-vowel');
     const spinButton = document.getElementById('spin-button');
+    const message = document.getElementById('message');
     const waiting = document.getElementById('waiting');
     const phrase = document.getElementById('phrase');
     const category = document.getElementById('category');
@@ -60,8 +61,20 @@
     const failedGuesses = document.getElementById('failed-guesses');
     const wheel = document.getElementById('wheel');
     const roundState = document.getElementById('round-state');
+    const playerStateH = document.getElementById('playerStateH');
     let consonantsLeft = true;
     let vowelsLeft = true;
+    let messageTimeout;
+    function showMessage(messageText, type = 'error') {
+        clearTimeout(messageTimeout);
+        message.textContent = messageText;
+        message.className = 'message ' + type;
+        message.hidden = false;
+        messageTimeout = setTimeout(() => {
+            message.hidden = true;
+            message.innerHTML = '';
+        }, 3000);
+    }
     function renderGuessedLetters(){
         failedGuesses.innerHTML = '';
         guessedLetters.forEach(letter => {
@@ -72,6 +85,7 @@
     }
     function startNextRound(){
         socket.emit('start-round', {roomCode, player});
+        guessedLetters = [];
     }
     function renderGuessedLayout(layout){
         phrase.innerHTML = '';
@@ -139,6 +153,9 @@
         consonantsLeft = true;
         vowelsLeft = true;
         console.log(wheelFields);
+        guessedLetters = [];
+        failedGuesses.innerHTML = '';
+        roundState.innerHTML = '';
     });
     socket.on('your-turn', () => {
         yourTurn.hidden = false;
@@ -159,12 +176,9 @@
     });
     socket.on('guess-result-end', (word, playerState) => {
         phrase.innerHTML='';
-        const span1 = document.createElement('span');
-        span1.textContent = 'end of round';
-        const span2 = document.createElement('span');
-        span2.textContent = word;
-        roundState.appendChild(span1);
-        phrase.appendChild(span2);
+        const span = document.createElement('span');
+        span.textContent = 'end of round';
+        roundState.appendChild(span);
         yourTurn.hidden = true;
         renderPhrase(word);
         playerStateH.innerHTML='';
@@ -177,6 +191,16 @@
         else waiting.hidden = false;
     });
      socket.on('already-guessed', () => {
+        showMessage('already guessed!');
+    });
+    socket.on('insufficient-funds', () => {
+        showMessage('insufficient funds!');
+    });
+    socket.on('not-vowel', () => {
+        showMessage('not a vowel!');
+    });
+    socket.on('not-consonant', () => {
+        showMessage('not a consonant!');
     });
     socket.on('guess-result-fail', (state) => {
         guessedLetters.push(state.guessedLetter);
@@ -212,7 +236,6 @@
         const span2 = document.createElement('span');
         span2.textContent = 'spin';
         roundState.appendChild(span2);
-        guessLetter.hidden = !consonantsLeft; //if a player loses a turn then this section does not show anyway
         spinWheel(prize);
     });
     socket.on('decrease-amount', (cost) => {
@@ -246,32 +269,32 @@
     socket.on('update-state', (state) => {
         updatePlayerState(state);
     });
+    socket.on('guess-enabled', () => {guessLetter.hidden = !consonantsLeft;}); //if a player loses a turn then this section does not show anyway)
     socket.emit('join-room', { roomCode, player });
     if(isHost) socket.emit('start-round', { roomCode, player });
-        const node = document.querySelector('.ui-wheel-of-fortune');
-        const spin = node?.querySelector('button');
-        const whee = node?.querySelector('ul');
-        let animation;
-        let previousEndDegree = 0;
-        function spinWheel(prize){
-            if(animation) animation.cancel();
-            const randomAdditionalDegrees = -360 / 12 * ((prize - 3) % 12);
-            let newEndDegree = randomAdditionalDegrees + Math.floor(Math.random() * 4) * 360;
-            if(Math.abs(newEndDegree - previousEndDegree) < 60) newEndDegree -= 720;
-            previousIndex = prize;
-            animation = whee.animate([
-            { transform: `rotate(${previousEndDegree}deg)` },
-            { transform: `rotate(${newEndDegree}deg)` }
-            ], {
+
+    const node = document.querySelector('.ui-wheel-of-fortune');
+    const spin = node?.querySelector('button');
+    const whee = node?.querySelector('ul');
+    let animation;
+    let previousEndDegree = 0;
+    function spinWheel(prize){
+        if(animation) animation.cancel();
+        const randomAdditionalDegrees = -360 / 12 * ((prize - 3) % 12);
+        let newEndDegree = randomAdditionalDegrees + Math.floor(Math.random() * 4) * 360;
+        if(Math.abs(newEndDegree - previousEndDegree) < 60) newEndDegree -= 720;
+        animation = whee.animate([
+        { transform: `rotate(${previousEndDegree}deg)` },
+        { transform: `rotate(${newEndDegree}deg)` }], {
             duration: 4000,
             direction: 'normal',
             easing: 'cubic-bezier(0.440, -0.205, 0.000, 1.130)',
             fill: 'forwards',
             iterations: 1
-            });
-            previousEndDegree = newEndDegree;
-            animation.onfinish = () => {socket.emit('spin-end', {roomCode, player});};
-        }
+        });
+        previousEndDegree = newEndDegree;
+        animation.onfinish = () => {socket.emit('spin-end', {roomCode, player});};
+    }
     function renderWheel(fields) {
         const ul = document.getElementById('wheel-fields');
         ul.innerHTML = '';
