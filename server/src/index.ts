@@ -172,6 +172,7 @@ socket.on('start-game', ({ roomCode, player }) => {
           new: false
       }));
       let guessed = 0;
+      let consonantLeft = false;
       let missing = false;
       for(let i = 0; i < room.currentPhrase.length; i++){
         let newLetter = false;
@@ -185,6 +186,7 @@ socket.on('start-game', ({ roomCode, player }) => {
           guessedLayout[i].new = newLetter;
         }
         else{
+          if(!isVowel(room.currentPhrase[i])) consonantLeft = true; //space falls into the first if
           guessedLayout[i].content = '_';
           missing = true;
         }
@@ -204,6 +206,8 @@ socket.on('start-game', ({ roomCode, player }) => {
         updatePoints(room.players[room.current], room, guessed);
         io.to(room.players[room.current].socketId).emit('increase-amount', guessed * room.spinPrize);
         io.to(roomCode).emit('guess-result-success', res, room.players);
+        io.to(room.players[room.current].socketId).emit('your-turn');
+        if(!consonantLeft) io.to(roomCode).emit('no-consonants-left');
       }
       if(!missing){
         //updatePoints(room.players[room.current], room, guessed);
@@ -233,6 +237,7 @@ socket.on('start-game', ({ roomCode, player }) => {
           new: false
       }));
       let guessed = 0;
+      let vowelLeft = false;
       let missing = false;
       for(let i = 0; i < room.currentPhrase.length; i++){
         let newLetter = false;
@@ -246,6 +251,7 @@ socket.on('start-game', ({ roomCode, player }) => {
           guessedLayout[i].new = newLetter;
         }
         else{
+          if(isVowel(room.currentPhrase[i])) vowelLeft = true;
           guessedLayout[i].content = '_';
           missing = true;
         }
@@ -261,7 +267,10 @@ socket.on('start-game', ({ roomCode, player }) => {
         io.to(roomCode).emit('guess-result-fail', res,);
         io.to(room.players[room.current].socketId).emit('your-turn');
       }
-      else io.to(roomCode).emit('guess-result-success', res, room.players);
+      else{
+        io.to(roomCode).emit('guess-result-success', res, room.players);
+        if(!vowelLeft) io.to(roomCode).emit('no-vowels-left', res, room.players);
+      }
       if(!missing){
         endRound(room, room.players[room.current]);
         room.turnState = 'result';

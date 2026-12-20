@@ -12,18 +12,24 @@
 <div id="wheel"></div>
 <fieldset class="ui-wheel-of-fortune">
   <ul id="wheel-fields"></ul>
-  <button type="button" onClick="spinClicked()">SPIN</button>
+  <button id="spin-button" type="button" onClick="spinClicked()" hidden>SPIN</button>
 </fieldset>
 <div id="round-state"></div>
 <div id="your-turn" hidden>
     <h2>your turn!</h2>
 
-    <input id="letter" maxlength="1" placeholder="consonant">
-    <button id="guess-letter" onClick="sendLetter()">guess letter</button>
-    <input id="word" maxlength="40" placeholder="watchword">
-    <button id="guess-phrase" onClick="sendWord()">guess watchword</button>
-    <input id="vowel" maxlength="1" placeholder="vowel">
-    <button id="guess-vowel" onClick="sendVowel()">buy vowel</button>
+    <div id="letter-guess" hidden>
+        <input id="letter" maxlength="1" placeholder="consonant">
+        <button id="guess-letter" onClick="sendLetter()">guess letter</button>
+    </div>
+    <div id="word-guess" hidden>
+        <input id="word" maxlength="40" placeholder="watchword">
+        <button id="guess-phrase" onClick="sendWord()">guess watchword</button>
+    </div>
+    <div id="buy-vowel" hidden>
+        <input id="vowel" maxlength="1" placeholder="vowel">
+        <button id="guess-vowel" onClick="sendVowel()">buy vowel</button>
+    </div>
 </div>
 <div>
     <button id="next-round" onclick="startNextRound()" hidden>
@@ -43,6 +49,10 @@
     const player = "<%= player %>";
     const isHost = <%= isHost %>;
     const nextRound = document.getElementById('next-round');
+    const guessLetter = document.getElementById('letter-guess');
+    const guessWord = document.getElementById('word-guess');
+    const buyVowel = document.getElementById('buy-vowel');
+    const spinButton = document.getElementById('spin-button');
     const waiting = document.getElementById('waiting');
     const phrase = document.getElementById('phrase');
     const category = document.getElementById('category');
@@ -50,6 +60,8 @@
     const failedGuesses = document.getElementById('failed-guesses');
     const wheel = document.getElementById('wheel');
     const roundState = document.getElementById('round-state');
+    let consonantsLeft = true;
+    let vowelsLeft = true;
     function renderGuessedLetters(){
         failedGuesses.innerHTML = '';
         guessedLetters.forEach(letter => {
@@ -107,6 +119,9 @@
     }
     function spinClicked(){
         socket.emit('spin-wheel', { roomCode, player });
+        guessWord.hidden = true;
+        buyVowel.hidden = true;
+        spinButton.hidden = true;
     }
     function updatePlayerState(playerState){
         playerStateH.innerHTML = '';
@@ -121,10 +136,26 @@
         if(isHost) nextRound.hidden = true;
         else waiting.hidden = true;
         renderGuessedLayout(state.guessedLayout);
+        consonantsLeft = true;
+        vowelsLeft = true;
         console.log(wheelFields);
     });
     socket.on('your-turn', () => {
         yourTurn.hidden = false;
+        guessLetter.hidden = true; //show only after spinning
+        guessWord.hidden = false;
+        spinButton.hidden = !consonantsLeft;
+        //guessLetter.hidden = !consonantsLeft;
+        buyVowel.hidden = !vowelsLeft;
+    });
+     socket.on('no-consonants-left', () => {
+        consonantsLeft = false;
+        guessLetter.hidden = true;
+        spinButton.hidden = true;
+    });
+    socket.on('no-vowels-left', () => {
+        vowelsLeft = false;
+        buyVowel.hidden = true;
     });
     socket.on('guess-result-end', (word, playerState) => {
         phrase.innerHTML='';
@@ -181,6 +212,7 @@
         const span2 = document.createElement('span');
         span2.textContent = 'spin';
         roundState.appendChild(span2);
+        guessLetter.hidden = !consonantsLeft; //if a player loses a turn then this section does not show anyway
         spinWheel(prize);
     });
     socket.on('decrease-amount', (cost) => {
@@ -225,7 +257,7 @@
             if(animation) animation.cancel();
             const randomAdditionalDegrees = -360 / 12 * ((prize - 3) % 12);
             let newEndDegree = randomAdditionalDegrees + Math.floor(Math.random() * 4) * 360;
-            if(Math.abs(newEndDegree - previousEndDegree)) newEndDegree -= 720;
+            if(Math.abs(newEndDegree - previousEndDegree) < 60) newEndDegree -= 720;
             previousIndex = prize;
             animation = whee.animate([
             { transform: `rotate(${previousEndDegree}deg)` },
