@@ -18,8 +18,9 @@ export type Room = {
     category: string;
     guessedLetters: Set<string>;
     state: "waiting" | "playing" | "finished";
-    turnState: "init" | "spin" | "guess" | "result";
+    turnState: "init" | "spinning" | "spin" | "guess" | "result";
     spinPrize: number
+    drawnIndex: number
 } | null
 
 export type RoundState = {

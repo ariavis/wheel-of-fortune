@@ -11,20 +11,7 @@
 <div id="amount-animation"></div>
 <div id="wheel"></div>
 <fieldset class="ui-wheel-of-fortune">
-  <ul>
-    <li>$1000</li>
-    <li>$2000</li>
-    <li>$3000</li>
-    <li>$4000</li>
-    <li>$5000</li>
-    <li>$6000</li>
-    <li>$7000</li>
-    <li>$8000</li>
-    <li>$9000</li>
-    <li>$10000</li>
-    <li>$11000</li>
-    <li>$12000</li>
-  </ul>
+  <ul id="wheel-fields"></ul>
   <button type="button" onClick="spinClicked()">SPIN</button>
 </fieldset>
 <div id="round-state"></div>
@@ -51,6 +38,7 @@
 <script>
     const socket = io();
     let guessedLetters = [];
+    let wheelFields;
     const roomCode = "<%= roomCode %>";
     const player = "<%= player %>";
     const isHost = <%= isHost %>;
@@ -120,11 +108,20 @@
     function spinClicked(){
         socket.emit('spin-wheel', { roomCode, player });
     }
+    function updatePlayerState(playerState){
+        playerStateH.innerHTML = '';
+        playerState.forEach((player) => {
+            const playerDiv = document.createElement('div');
+            playerDiv.textContent = player.nick + ' - ' + player.pointsInRound +' pkt';
+            playerStateH.appendChild(playerDiv);
+        });
+    }
     socket.on('round-started', (state) => {
         category.textContent = state.category;
         if(isHost) nextRound.hidden = true;
         else waiting.hidden = true;
         renderGuessedLayout(state.guessedLayout);
+        console.log(wheelFields);
     });
     socket.on('your-turn', () => {
         yourTurn.hidden = false;
@@ -162,12 +159,7 @@
     });
     socket.on('guess-result-success', (state, playerState) => {
         renderGuessedLayout(state.guessedLayout);
-        playerStateH.innerHTML = '';
-        playerState.forEach((player) => {
-            const playerDiv = document.createElement('div');
-            playerDiv.textContent = player.nick + ' - ' + player.pointsInRound +' pkt';
-            playerStateH.appendChild(playerDiv);
-        });
+        updatePlayerState(playerState);
     });
     socket.on('end', () => {
         wheel.innerHTML = '';
@@ -205,9 +197,25 @@
         document.getElementById('amount-animation').appendChild(animation);
         animation.addEventListener('animationend', () => {animation.remove();});
     });
+    socket.on('lose-turn', () => {
+        yourTurn.hidden = true;
+    });
+    socket.on('update', (cost) => {
+        const animation = document.createElement('span');
+        animation.textContent = '-' + cost +'$';
+        animation.classList.add('amount-decrease');
+        document.getElementById('amount-animation').appendChild(animation);
+        animation.addEventListener('animationend', () => {animation.remove();});
+    });
+    socket.on('render-wheel', (prizes) => {
+        console.log(prizes);
+        renderWheel(prizes);
+    });
+    socket.on('update-state', (state) => {
+        updatePlayerState(state);
+    });
     socket.emit('join-room', { roomCode, player });
-    if(isHost) socket.emit('start-round', { roomCode, player })
-
+    if(isHost) socket.emit('start-round', { roomCode, player });
         const node = document.querySelector('.ui-wheel-of-fortune');
         const spin = node?.querySelector('button');
         const whee = node?.querySelector('ul');
@@ -215,8 +223,10 @@
         let previousEndDegree = 0;
         function spinWheel(prize){
             if(animation) animation.cancel();
-            const randomAdditionalDegrees = 360 / 12 * prize;
-            const newEndDegree = randomAdditionalDegrees;
+            const randomAdditionalDegrees = -360 / 12 * ((prize - 3) % 12);
+            let newEndDegree = randomAdditionalDegrees + Math.floor(Math.random() * 4) * 360;
+            if(Math.abs(newEndDegree - previousEndDegree)) newEndDegree -= 720;
+            previousIndex = prize;
             animation = whee.animate([
             { transform: `rotate(${previousEndDegree}deg)` },
             { transform: `rotate(${newEndDegree}deg)` }
@@ -228,5 +238,16 @@
             iterations: 1
             });
             previousEndDegree = newEndDegree;
+            animation.onfinish = () => {socket.emit('spin-end', {roomCode, player});};
         }
+    function renderWheel(fields) {
+        const ul = document.getElementById('wheel-fields');
+        ul.innerHTML = '';
+        console.log(fields);
+        fields.forEach(field => {
+            const li = document.createElement('li');
+            li.textContent = field;
+            ul.appendChild(li);
+        });
+    }        
 </script>

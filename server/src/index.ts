@@ -21,7 +21,7 @@ const packages = {
   przedmiot: ['uchwyt rowerowy na budyń'],
   serial: ['klinika samotnego sera'],
 }
-const prizes = [4000, 3000, 2000, 1000, 12000, 11000, 10000, 9000, 8000, 7000, 6000, 5000];
+const prizes = [1000, 2000, 3000, 4000, 5000, 'bankrupt', 6000, 7000, 8000, 'lose a turn', 10000, 12000];
 const vowels = new Set<string>(['a', 'ą', 'e', 'ę', 'i', 'o', 'ó', 'u', 'y']);
 const vowelCost = 250;
 const categories = Object.keys(packages) as (keyof typeof packages)[];
@@ -53,7 +53,8 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
         guessedLetters: new Set<string>(),
         state: "waiting",
         turnState: 'result',
-        spinPrize: 0
+        spinPrize: 0,
+        drawnIndex: 0
     };
     rooms.set(code, room);
     return room;
@@ -62,7 +63,6 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
 function drawPrize(player: Player, room: Room): number{
   const index: number = Math.floor(Math.random() * 12);
   if(room === null) return 0;
-  room.spinPrize = prizes[index];
   return index;
 }
 function updatePoints(player: Player, room: Room, guessed: number){
@@ -75,7 +75,29 @@ function endRound(room: Room, winner: Player){
   room?.players.forEach((p) => p.pointsInRound = 0);
 }
 function isVowel(letter: string): boolean {return vowels.has(letter.toLowerCase())}
-
+function handleIndex(room: Room, index: number){
+  if(room === null) return;
+  const player = room.players[room.current];
+  if(typeof prizes[index] === 'number'){
+    room.spinPrize = prizes[index];
+    room.turnState = 'spin';
+  }
+  else if(prizes[index] === 'bankrupt'){
+    player.pointsInRound = 0;
+    room.spinPrize = 0;
+    io.to(room.players[room.current].socketId).emit('lose-turn');
+    room.current = (room.current + 1) % room.players.length;
+    room.turnState = 'init';
+    io.to(room.code).emit('update-state', room.players);
+    io.to(room.players[room.current].socketId).emit('your-turn');
+  }
+  else{
+    io.to(room.players[room.current].socketId).emit('lose-turn');
+    room.current = (room.current + 1) % room.players.length;
+    room.turnState = 'init';
+    io.to(room.players[room.current].socketId).emit('your-turn');
+  }
+}
 io.on('connection', (socket) => {
   console.log('a user connected');
   socket.on('join-room', ({ roomCode, player }) => {
@@ -86,6 +108,7 @@ io.on('connection', (socket) => {
     socket.join(roomCode);
     pl.socketId = socket.id;
     io.to(roomCode).emit('players-updated', room.players);
+    io.to(pl.socketId).emit('render-wheel', prizes);
 });
 socket.on('start-game', ({ roomCode, player }) => {
     const room = rooms.get(roomCode);
@@ -103,7 +126,10 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(room.players.length < 2) return;
     if(player != room.hostId) return;
     if(room.turnState != 'result') return;
-    if(room.round >= room.roundsTotal) io.to(roomCode).emit('end');
+    if(room.round >= room.roundsTotal){
+      io.to(roomCode).emit('end');
+      return;
+    }
     const category = categories[Math.floor(Math.random() * categories.length)];
     const watchwords = Object.values(packages[category]);
     const watchword = watchwords[Math.floor(Math.random() * watchwords.length)];
@@ -268,8 +294,21 @@ socket.on('start-game', ({ roomCode, player }) => {
     else if(player != room.players[room.current].id) return;
     else if(room.turnState != 'init') return;
     else{
-      room.turnState = 'spin';
-      io.to(roomCode).emit('spin-wheel', drawPrize(room.players[room.current], room));
+      room.turnState = 'spinning';
+      const index = drawPrize(room.players[room.current], room);
+      room.drawnIndex = index;
+      io.to(roomCode).emit('spin-wheel', index);
+    }
+    
+  });
+  socket.on('spin-end', ({ roomCode, player }) => {
+    const room = rooms.get(roomCode);
+    if(!room) return;
+    else if(room.players.length < 2) return;
+    else if(player != room.players[room.current].id) return;
+    else if(room.turnState != 'spinning') return;
+    else{
+      handleIndex(room, room.drawnIndex);
     }
     
   });
