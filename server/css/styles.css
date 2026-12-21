@@ -22,6 +22,8 @@ html {
 }
 /*https://www.lenastanley.com/2023/09/css-fortune-wheel-conic-gradient-random.html*/
 body {
+    display: flex;
+    flex-direction: column;
     min-height: 100vh;
     margin: 0;
     padding: 16px;
@@ -32,6 +34,9 @@ body {
     background-attachment: fixed;
 }
 
+main {
+    flex: 1;
+}
 #game {
     text-align: center;
     background: var(--dark);
@@ -353,8 +358,12 @@ body {
 #your-turn input:focus {
     outline: 3px solid var(--purple-light);
 }
-
-
+#next {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
 #your-turn button,
 #next-round {
     padding: 12px 20px;
@@ -457,4 +466,10 @@ body {
 .main {
     display: grid;
     grid-template-columns: 1fr 3fr 1fr;
+}
+
+.footer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
 }

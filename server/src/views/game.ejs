@@ -1,55 +1,58 @@
 <head>
     <link rel="stylesheet" href="/css/styles.css">
 </head>
-<div id="game">
-    <h2 id="category"></h2>
-    <h1 id="phrase"></h1>
-</div> 
-<div class="main">
-    <div id="guesses">
-        <h2>guesses:</h2>
-        <div id="failed-guesses"></div>
+<main>
+    <div id="game">
+        <h2 id="category"></h2>
+        <h1 id="phrase"></h1>
+    </div> 
+    <div class="main">
+        <div id="guesses">
+            <h2>guesses:</h2>
+            <div id="failed-guesses"></div>
+        </div>
+        <div id="amount-animation"></div>
+        <div class="fortune-wheel">
+            <div class="back-wheel"></div>
+            <div class="arrow"></div>
+            <fieldset class="ui-wheel-of-fortune">
+                <ul id="wheel-fields"></ul>
+                <button id="spin-button" type="button"
+                    onclick="spinClicked()" hidden>
+                    SPIN
+                </button>
+            </fieldset>
+        </div>
+        <div id="playerStateH"></div>
     </div>
-    <div id="amount-animation"></div>
-    <div class="fortune-wheel">
-        <div class="back-wheel"></div>
-        <div class="arrow"></div>
-        <fieldset class="ui-wheel-of-fortune">
-            <ul id="wheel-fields"></ul>
-            <button id="spin-button" type="button"
-                onclick="spinClicked()" hidden>
-                SPIN
-            </button>
-        </fieldset>
-    </div>
-    <div id="playerStateH"></div>
-</div>
 
-<div id="message" hidden></div>
-<div id="current-turn" class="turn-panel" hidden></div>
-<div id="next">
-    <button id="next-round" onclick="startNextRound()" hidden>
-        next round
-    </button>
-    <p id="waiting" class="turn-panel" hidden>
-        waiting for host to start another round...
-    </p>
-</div>
-<div id="your-turn" class="turn-panel" hidden>
-    <h2>your turn!</h2>
-    <div id="letter-guess" hidden>
-        <input id="letter" maxlength="1" placeholder="consonant">
-        <button id="guess-letter" onClick="sendLetter()">guess letter</button>
+    <div id="message" hidden></div>
+    <div id="current-turn" class="turn-panel" hidden></div>
+    <div id="next">
+        <button id="next-round" onclick="startNextRound()" hidden>
+            next round
+        </button>
+        <p id="waiting" class="turn-panel" hidden>
+            waiting for host to start another round...
+        </p>
     </div>
-    <div id="word-guess" hidden>
-        <input id="word" maxlength="40" placeholder="watchword">
-        <button id="guess-phrase" onClick="sendWord()">guess watchword</button>
+    <div id="your-turn" class="turn-panel" hidden>
+        <h2>your turn!</h2>
+        <div id="letter-guess" hidden>
+            <input id="letter" maxlength="1" placeholder="consonant">
+            <button id="guess-letter" onClick="sendLetter()">guess letter</button>
+        </div>
+        <div id="word-guess" hidden>
+            <input id="word" maxlength="40" placeholder="watchword">
+            <button id="guess-phrase" onClick="sendWord()">guess watchword</button>
+        </div>
+        <div id="buy-vowel" hidden>
+            <input id="vowel" maxlength="1" placeholder="vowel">
+            <button id="guess-vowel" onClick="sendVowel()">buy vowel</button>
+        </div>
     </div>
-    <div id="buy-vowel" hidden>
-        <input id="vowel" maxlength="1" placeholder="vowel">
-        <button id="guess-vowel" onClick="sendVowel()">buy vowel</button>
-    </div>
-</div>
+</main>
+<footer class="footer" id="round-num"></footer>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -72,6 +75,7 @@
     const yourTurn = document.getElementById('your-turn');
     const failedGuesses = document.getElementById('failed-guesses');
     const playerStateH = document.getElementById('playerStateH');
+    const roundNum = document.getElementById('round-num');
     let consonantsLeft = true;
     let vowelsLeft = true;
     let messageTimeout;
@@ -172,6 +176,10 @@
         guessedLetters = [];
         failedGuesses.innerHTML = '';
         updatePlayerState(players);
+        roundNum.innerHTML = '';
+        const round = document.createElement('span');
+        round.textContent = state.round + ' / '+ state.roundsTotal;
+        roundNum.appendChild(round);
     });
     socket.on('your-turn', () => {
         yourTurn.hidden = false;
