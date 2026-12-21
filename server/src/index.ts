@@ -130,6 +130,7 @@ socket.on('start-game', ({ roomCode, player }) => {
     }
     room.state = 'playing';
     io.to(roomCode).emit('game-started');
+    console.log('sent game started');
 });
 
   socket.on('start-round', ({ roomCode, player}) => {
@@ -350,13 +351,24 @@ socket.on('start-game', ({ roomCode, player }) => {
     if (!roomCode) return;
     const room = rooms.get(roomCode);
     if (!room) return;
-    const disconnectedPlayer = room.players.find(p => p.socketId === socket.id);
-    room.players = room.players.filter(p => p.socketId !== socket.id);
-    if(room.hostId === disconnectedPlayer?.id){
-      if(room.players.length === 0){
+    const index = room.players.findIndex(p => p.socketId === socket.id);
+    if(index === -1) return;
+    const disconnectedPlayer = room.players[index];
+    room.players.splice(index, 1);
+    if(room.players.length === 0){
         rooms.delete(roomCode);
         return;
       }
+    if(index < room.current) room.current--;
+    else if(index === room.current){
+      room.current = room.current % room.players.length;
+      console.log(index);
+      console.log(room.current);
+      console.log(room.players);
+      room.turnState = 'init';
+      io.to(room.players[room.current].socketId).emit('your-turn');
+    }
+    if(room.hostId === disconnectedPlayer?.id){
       room.hostId = room.players[0].id;
       io.to(roomCode).emit('host-change', room.hostId);
     }
@@ -386,7 +398,7 @@ app.post('/create', (req, res) => {
     const room: Room = createRoom(roomName, Number(roundNumber), host);
     console.log("help");
     if(room == null) res.render('create', {error: 'invalid data', roomName, roundNumber});
-    else res.render('room', {room: room, player: host.id, isHost: true});
+    else res.redirect('/game/' + room.code + '/' + host.id);
 });
 app.post('/join/:code', (req, res) => {
     const room = rooms.get(req.params.code);
@@ -400,14 +412,14 @@ app.post('/join/:code', (req, res) => {
         pointsInRound: 0
     };
     room.players.push(player);
-    res.render('room', {room: room, player: player.id, isHost: room.hostId === player.id});
+    res.redirect('/game/' + room.code + '/' + player.id);
 });
 app.get('/game/:code/:player', (req, res) => {
   console.log('help please');
     const room = rooms.get(req.params.code);
     const {player, code} = req.params;
     if(!room || !room.players.some(p => p.id === player)) res.send("room not available");
-    else res.render('game', {roomCode: code, player: player, isHost: room.hostId === player});
+    else res.render('game', {room: room, roomCode: code, player: player, isHost: room.hostId === player});
 });
 
 server.listen(3000, () => {

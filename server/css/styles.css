@@ -742,21 +742,6 @@ main {
     margin: 0;
 }
 
-.lobby-player {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    background: var(--purple);
-    border: 1px solid var(--purple-light);
-    border-radius: 8px;
-    text-align: left;
-}
-
-.lobby-player span {
-    color: var(--gold);
-}
-
 .lobby .game-button {
     width: 280px;
 }

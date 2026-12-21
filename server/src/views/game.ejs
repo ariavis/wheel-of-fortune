@@ -1,7 +1,37 @@
 <head>
     <link rel="stylesheet" href="/css/styles.css">
 </head>
-    <main id="main-game">
+    <main id="lobby" class="lobby">
+    <div class="home-title">
+            <h1>
+                WHEEL
+                <span>OF</span>
+                FORTUNE
+            </h1>
+        </div>
+
+    <h1 class="h2"><%= room.name %></h1>
+
+    <div class="room-code">
+        <span class="eyebrow">room code</span>
+        <strong><%= room.code %></strong>
+    </div>
+
+    <section class="players-section">
+        <h2 class="h2">players</h2>
+
+        <ul id="players"></ul>
+    </section>
+
+        <button id="start-game" class="game-button primary" onclick="startGame()" hidden>
+            start game
+        </button>
+        <p id="waiting-lobby" hidden>
+            waiting for host...
+        </p>
+        <div id="message-lobby" hidden></div>
+</main>
+    <main id="main-game" hidden>
         <div id="game">
             <h2 id="category"></h2>
             <h1 id="phrase"></h1>
@@ -80,6 +110,7 @@
     const buyVowel = document.getElementById('buy-vowel');
     const spinButton = document.getElementById('spin-button');
     const message = document.getElementById('message');
+    const messageLobby = document.getElementById('message-lobby');
     const waiting = document.getElementById('waiting');
     const phrase = document.getElementById('phrase');
     const category = document.getElementById('category');
@@ -87,12 +118,17 @@
     const failedGuesses = document.getElementById('failed-guesses');
     const playerStateH = document.getElementById('playerStateH');
     const roundNum = document.getElementById('round-num');
+    const lobby = document.getElementById('lobby');
     const mainGame = document.getElementById('main-game');
     const results = document.getElementById('results');
+    const startGameButton = document.getElementById('start-game');
+    const messageWaitingLobby = document.getElementById('waiting-lobby');
+    startGameButton.hidden = !isHost;
+    messageWaitingLobby.hidden = isHost;
     let consonantsLeft = true;
     let vowelsLeft = true;
     let messageTimeout;
-    function showMessage(messageText, type = 'error') {
+    function showMessage(messageText, type = 'error', message) {
         clearTimeout(messageTimeout);
         message.textContent = messageText;
         message.className = 'message ' + type;
@@ -178,6 +214,35 @@
         playerStateH.appendChild(playerDiv);
     });
     }
+    function startGame() {
+        socket.emit('start-game', { roomCode, player });
+    }
+    socket.on('game-started', () => {
+            lobby.hidden = true;
+            mainGame.hidden = false;
+            console.log('lobby');
+            if(isHost) socket.emit('start-round', { roomCode, player });
+        });
+    socket.on('host-change', (hostId) => {
+            isHost = player === hostId;
+            startGameButton.hidden = !isHost;
+            message.hidden = isHost;
+        });
+    socket.on('players-updated', (players) => {
+        const list = document.getElementById('players');
+        list.innerHTML = '';
+        players.forEach(player => {
+            const li = document.createElement('li');
+            li.textContent = player.nick;
+            list.appendChild(li);
+        });
+    });
+    socket.on('not-enough', () => {
+        console.log('not enough players');
+        showMessage('not enough players', 'error', messageLobby);
+        console.log('help');
+        console.log(lobby.hidden);
+    });
     socket.on('round-started', (state, players) => {
         category.textContent = state.category;
         if(isHost) nextRound.hidden = true;
@@ -223,16 +288,16 @@
         currentTurn.hidden = true;
     });
      socket.on('already-guessed', () => {
-        showMessage('already guessed!');
+        showMessage('already guessed!', 'error', message);
     });
     socket.on('insufficient-funds', () => {
-        showMessage('insufficient funds!');
+        showMessage('insufficient funds!', 'error', message);
     });
     socket.on('not-vowel', () => {
-        showMessage('not a vowel!');
+        showMessage('not a vowel!', 'error', message);
     });
     socket.on('not-consonant', () => {
-        showMessage('not a consonant!');
+        showMessage('not a consonant!', 'error', message);
     });
     socket.on('guess-result-fail', (state) => {
         guessedLetters.push(state.guessedLetter);
@@ -312,12 +377,8 @@
     socket.on('update-state', (state) => {
         updatePlayerState(state);
     });
-    socket.on('host-change', (hostId) => {
-        isHost = player === hostId;
-    });
     socket.on('guess-enabled', () => {guessLetter.hidden = !consonantsLeft;}); //if a player loses a turn then this section does not show anyway)
     socket.emit('join-room', { roomCode, player });
-    if(isHost) socket.emit('start-round', { roomCode, player });
 
     const node = document.querySelector('.ui-wheel-of-fortune');
     const spin = node?.querySelector('button');
