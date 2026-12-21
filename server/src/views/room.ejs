@@ -1,16 +1,38 @@
-<h1><%= room.name %></h1>
-<h2>players:</h2>
-<ul id="players">
-    <% room.players.forEach(player => { %>
-        <li><%= player.nick %></li>
-    <% }) %>
-</ul>
-<% if(isHost){ %>
-    <button onClick="startGame()">start</button>
-<%} 
-else{ %>
-    <p>waiting for host to start the game</p>
-<% }%>
+<head>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<main class="lobby">
+    <p class="eyebrow">WHEEL OF FORTUNE</p>
+
+    <h1 class="h2"><%= room.name %></h1>
+
+    <div class="room-code">
+        <span class="eyebrow">room code</span>
+        <strong><%= room.code %></strong>
+    </div>
+
+    <section class="players-section">
+        <h2 class="h2">players</h2>
+
+        <ul id="players">
+            <% room.players.forEach(player => { %>
+                <li class="lobby-player">
+                    <%= player.nick %>
+                </li>
+            <% }) %>
+        </ul>
+    </section>
+
+    <% if(isHost) { %>
+        <button class="game-button primary" onclick="startGame()">
+            start game
+        </button>
+    <% } else { %>
+        <p>
+            waiting for host...
+        </p>
+    <% } %>
+</main>
 <script src="/socket.io/socket.io.js"></script>
 
 <script>
