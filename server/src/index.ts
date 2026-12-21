@@ -381,7 +381,7 @@ app.get('/', (req, res) => {
   res.render('index');
 });
 app.get('/rooms', (req, res) => {
-  res.render('rooms', { rooms: Array.from(rooms.values()), error: req.query.error? 'room unavailable': null});});
+  res.render('rooms', { rooms: Array.from(rooms.values()), error: req.query.error});});
 app.get('/create', (req, res) => {
     res.render('create', {error: null});
 });
@@ -404,6 +404,7 @@ app.post('/join/:code', (req, res) => {
     const room = rooms.get(req.params.code);
     const {nick} = req.body;
     if(!room || room.state !== 'waiting') return res.redirect('/rooms?error=room-unavailable');
+    else if(room.players.some(player => player.nick === nick)) return res.redirect('/rooms?error=nick-taken');
     const player: Player = {
         id: randomUUID(),
         nick: nick? nick : 'anonymous',
