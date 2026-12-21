@@ -72,7 +72,7 @@
     let wheelFields;
     const roomCode = "<%= roomCode %>";
     const player = "<%= player %>";
-    const isHost = <%= isHost %>;
+    let isHost = "<%= isHost %>" === 'true';
     const nextRound = document.getElementById('next-round');
     const guessLetter = document.getElementById('letter-guess');
     const currentTurn = document.getElementById('current-turn');
@@ -311,6 +311,9 @@
     });
     socket.on('update-state', (state) => {
         updatePlayerState(state);
+    });
+    socket.on('host-change', (hostId) => {
+        isHost = player === hostId;
     });
     socket.on('guess-enabled', () => {guessLetter.hidden = !consonantsLeft;}); //if a player loses a turn then this section does not show anyway)
     socket.emit('join-room', { roomCode, player });

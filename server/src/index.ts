@@ -113,6 +113,7 @@ io.on('connection', (socket) => {
     if(!pl) return;
     socket.join(roomCode);
     pl.socketId = socket.id;
+    socket.data.roomCode = roomCode;
     io.to(roomCode).emit('players-updated', room.players);
     io.to(pl.socketId).emit('render-wheel', prizes);
 });
@@ -121,7 +122,12 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(!room) return;
     if(room.hostId !== player) return;
     if(room.state !== 'waiting') return;
-    if(room.players.length < 2) return;
+    if(room.players.length < 2){
+      const pl = room.players.find(p => p.id === player);
+    if(!pl) return;
+      io.to(pl.socketId).emit('not-enough');
+      return;
+    }
     room.state = 'playing';
     io.to(roomCode).emit('game-started');
 });
@@ -340,6 +346,21 @@ socket.on('start-game', ({ roomCode, player }) => {
   });
   socket.on('disconnect', () => {
     console.log('user disconnected');
+    const roomCode = socket.data.roomCode;
+    if (!roomCode) return;
+    const room = rooms.get(roomCode);
+    if (!room) return;
+    const disconnectedPlayer = room.players.find(p => p.socketId === socket.id);
+    room.players = room.players.filter(p => p.socketId !== socket.id);
+    if(room.hostId === disconnectedPlayer?.id){
+      if(room.players.length === 0){
+        rooms.delete(roomCode);
+        return;
+      }
+      room.hostId = room.players[0].id;
+      io.to(roomCode).emit('host-change', room.hostId);
+    }
+    io.to(roomCode).emit('players-updated', room.players);
   });
 });
 
