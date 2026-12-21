@@ -1,11 +1,59 @@
-<form method="POST">
-    <label>name (3-10 characters)</label>
-    <input type="text" minlength="3" maxlength="10" name="roomName" required/>
-    <label>rounds (2-20)</label>
-    <input type="number" min="2" max="20" name="roundNumber" value="5" required/>
-    <input name="nick" placeholder="nick" required>
-    <button type="submit">create</button>
-</form>
-<% if(error) { %>
-    <p><%= error %> <%= roomName %> <%= roundNumber %></p>
-<% } %>
+<head>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<main class="lobby">
+    <div class="home-title">
+            <h1>
+                WHEEL
+                <span>OF</span>
+                FORTUNE
+            </h1>
+        </div>
+    <h1 class="h2">create room</h1>
+    <form method="POST" class="room-form">
+        <div class="record">
+            <div class="form-field">
+                <label for="roomName">room name</label>
+                <input
+                    id="roomName"
+                    type="text"
+                    minlength="3"
+                    maxlength="10"
+                    name="roomName"
+                    placeholder="room"
+                    required
+                >
+                <small>3-10 characters</small>
+            </div>
+            <div class="form-field">
+                <label for="roundNumber">rounds</label>
+                <input
+                    id="roundNumber"
+                    type="number"
+                    min="2"
+                    max="20"
+                    name="roundNumber"
+                    value="5"
+                    required
+                >
+            </div>
+            <div class="form-field">
+                <label for="nick">your nickname</label>
+                <input
+                    id="nick"
+                    type="text"
+                    name="nick"
+                    placeholder="nick"
+                    required
+                >
+            </div>
+            </div>
+            <button class="game-button primary" type="submit">
+                create
+            </button>
+    </form>
+
+    <% if(error) { %>
+        <p class="message error"><%= error %></p>
+    <% } %>
+</main>
