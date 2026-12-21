@@ -21,7 +21,7 @@ const packages = {
   przedmiot: ['uchwyt rowerowy na budyń'],
   serial: ['klinika samotnego sera'],
 }
-const prizes = [1000, 2000, 3000, 4000, 5000, 'bankrut', 6000, 7000, 8000, 'utrata kolejki', 10000, 12000];
+const prizes = [1000, 2000, 3000, 4000, 5000, 'bankrupt', 6000, 7000, 8000, 'turn loss', 10000, 12000];
 const vowels = new Set<string>(['a', 'ą', 'e', 'ę', 'i', 'o', 'ó', 'u', 'y']);
 const vowelCost = 250;
 const categories = Object.keys(packages) as (keyof typeof packages)[];

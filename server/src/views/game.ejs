@@ -8,7 +8,7 @@
         </div> 
         <div class="main">
             <div id="guesses">
-                <h2>próby:</h2>
+                <h2>guesses:</h2>
                 <div id="failed-guesses"></div>
             </div>
             <div id="amount-animation"></div>
@@ -29,26 +29,26 @@
         <div id="message" hidden></div>
         <div id="current-turn" class="turn-panel" hidden></div>
         <div id="next">
-            <button id="next-round" onclick="startNextRound()" hidden>
-                dalej
+            <button id="next-round" class="game-button secondary" onclick="startNextRound()" hidden>
+                next
             </button>
             <p id="waiting" class="turn-panel" hidden>
-                oczekiwanie na hosta...
+                waiting for host to start the next round...
             </p>
         </div>
         <div id="your-turn" class="turn-panel" hidden>
-            <h2 class="h2">Twoja tura!</h2>
-            <div id="letter-guess" hidden>
-                <input id="letter" maxlength="1" placeholder="np. k">
-                <button id="guess-letter" onClick="sendLetter()">zgadnij spółgłoskę</button>
+            <h2 class="h2">your turn!</h2>
+            <div id="letter-guess" class="guess-field" hidden>
+                <input id="letter" maxlength="1" placeholder="consonant">
+                <button id="guess-letter" class="game-button secondary" onClick="sendLetter()">guess consonant</button>
             </div>
-            <div id="word-guess" hidden>
-                <input id="word" maxlength="40" placeholder="hasło">
-                <button id="guess-phrase" onClick="sendWord()">odgadnij hasło</button>
+            <div id="word-guess" class="guess-field" hidden>
+                <input id="word" maxlength="40" placeholder="watchword">
+                <button id="guess-phrase" class="game-button primary" onClick="sendWord()">guess watchword</button>
             </div>
-            <div id="buy-vowel" hidden>
-                <input id="vowel" maxlength="1" placeholder="np. a">
-                <button id="guess-vowel" onClick="sendVowel()">kup samogłoskę</button>
+            <div id="buy-vowel" class="guess-field" hidden>
+                <input id="vowel" maxlength="1" placeholder="vowel">
+                <button id="guess-vowel" class="game-button secondary" onClick="sendVowel()">buy vowel</button>
             </div>
         </div>
     </main>
@@ -296,7 +296,7 @@
     socket.on('lose-turn', (player) => {
         yourTurn.hidden = true;
         currentTurn.hidden = false
-        currentTurn.textContent = 'kolej gracza ' + player.nick + '!';
+        currentTurn.textContent = player.nick + '\'s turn!';
     });
     socket.on('update', (cost) => {
         const animation = document.createElement('span');
@@ -342,9 +342,10 @@
         const ul = document.getElementById('wheel-fields');
         ul.innerHTML = '';
         console.log(fields);
-        fields.forEach(field => {
+        fields.forEach((field, index) => {
             const li = document.createElement('li');
             li.textContent = field;
+            li.style.setProperty('--_idx', index + 1);
             ul.appendChild(li);
         });
     }        
