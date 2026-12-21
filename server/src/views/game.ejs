@@ -1,44 +1,99 @@
 <head>
     <link rel="stylesheet" href="/css/styles.css">
 </head>
-<div id="game">
-    <h2 id="category"></h2>
-    <h1 id="phrase"></h1>
-</div> 
-<h2>guesses:</h2>
-<div id="failed-guesses"></div>
-<div id="playerStateH"></div>
-<div id="amount-animation"></div>
-<div id="wheel"></div>
-<fieldset class="ui-wheel-of-fortune">
-  <ul id="wheel-fields"></ul>
-  <button id="spin-button" type="button" onClick="spinClicked()" hidden>SPIN</button>
-</fieldset>
-<div id="round-state"></div>
-<div id="your-turn" hidden>
-    <h2>your turn!</h2>
+    <main id="lobby" class="lobby">
+    <div class="home-title">
+            <h1>
+                WHEEL
+                <span>OF</span>
+                FORTUNE
+            </h1>
+        </div>
 
-    <div id="letter-guess" hidden>
-        <input id="letter" maxlength="1" placeholder="consonant">
-        <button id="guess-letter" onClick="sendLetter()">guess letter</button>
+    <h1 class="h2"><%= room.name %></h1>
+
+    <div class="room-code">
+        <span class="eyebrow">room code</span>
+        <strong><%= room.code %></strong>
     </div>
-    <div id="word-guess" hidden>
-        <input id="word" maxlength="40" placeholder="watchword">
-        <button id="guess-phrase" onClick="sendWord()">guess watchword</button>
-    </div>
-    <div id="buy-vowel" hidden>
-        <input id="vowel" maxlength="1" placeholder="vowel">
-        <button id="guess-vowel" onClick="sendVowel()">buy vowel</button>
-    </div>
-</div>
-<div>
-    <button id="next-round" onclick="startNextRound()" hidden>
-        next round
-    </button>
-    <p id="waiting" hidden>
-        waiting for host to start another round...
-    </p>
-</div>
+
+    <section class="players-section">
+        <h2 class="h2">players</h2>
+
+        <ul id="players"></ul>
+    </section>
+
+        <button id="start-game" class="game-button primary" onclick="startGame()" hidden>
+            start game
+        </button>
+        <p id="waiting-lobby" hidden>
+            waiting for host...
+        </p>
+        <div id="message-lobby" hidden></div>
+</main>
+    <main id="main-game" hidden>
+        <div id="game">
+            <h2 id="category"></h2>
+            <h1 id="phrase"></h1>
+        </div> 
+        <div class="main">
+            <div id="guesses">
+                <h2>guesses:</h2>
+                <div id="failed-guesses"></div>
+            </div>
+            <div id="amount-animation"></div>
+            <div class="fortune-wheel">
+                <div class="back-wheel"></div>
+                <div class="arrow"></div>
+                <fieldset class="ui-wheel-of-fortune">
+                    <ul id="wheel-fields"></ul>
+                    <button id="spin-button" type="button"
+                        onclick="spinClicked()" hidden>
+                        SPIN
+                    </button>
+                </fieldset>
+            </div>
+            <div id="playerStateH"></div>
+        </div>
+
+        <div id="message" hidden></div>
+        <div id="current-turn" class="turn-panel" hidden></div>
+        <div id="next">
+            <button id="next-round" class="game-button secondary" onclick="startNextRound()" hidden>
+                next
+            </button>
+            <p id="waiting" class="turn-panel" hidden>
+                waiting for host to start the next round...
+            </p>
+        </div>
+        <div id="your-turn" class="turn-panel" hidden>
+            <h2 class="h2">your turn!</h2>
+            <div id="letter-guess" class="guess-field" hidden>
+                <input id="letter" maxlength="1" placeholder="consonant">
+                <button id="guess-letter" class="game-button secondary" onClick="sendLetter()">guess consonant</button>
+            </div>
+            <div id="word-guess" class="guess-field" hidden>
+                <input id="word" maxlength="40" placeholder="watchword">
+                <button id="guess-phrase" class="game-button primary" onClick="sendWord()">guess watchword</button>
+            </div>
+            <div id="buy-vowel" class="guess-field" hidden>
+                <input id="vowel" maxlength="1" placeholder="vowel">
+                <button id="guess-vowel" class="game-button secondary" onClick="sendVowel()">buy vowel</button>
+            </div>
+        </div>
+    </main>
+<main id="results" hidden>
+    <header class="results-header">
+        <h1 class="h2">podsumowanie</h1>
+        <div class="results-subtitle">
+            <span></span>
+            wyniki
+            <span></span>
+        </div>
+    </header>
+    <div id="player-stats"></div>
+</main>
+<footer class="footer" id="round-num"></footer>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -47,31 +102,54 @@
     let wheelFields;
     const roomCode = "<%= roomCode %>";
     const player = "<%= player %>";
-    const isHost = <%= isHost %>;
+    let isHost = "<%= isHost %>" === 'true';
     const nextRound = document.getElementById('next-round');
     const guessLetter = document.getElementById('letter-guess');
+    const currentTurn = document.getElementById('current-turn');
     const guessWord = document.getElementById('word-guess');
     const buyVowel = document.getElementById('buy-vowel');
     const spinButton = document.getElementById('spin-button');
+    const message = document.getElementById('message');
+    const messageLobby = document.getElementById('message-lobby');
     const waiting = document.getElementById('waiting');
     const phrase = document.getElementById('phrase');
     const category = document.getElementById('category');
     const yourTurn = document.getElementById('your-turn');
     const failedGuesses = document.getElementById('failed-guesses');
-    const wheel = document.getElementById('wheel');
-    const roundState = document.getElementById('round-state');
+    const playerStateH = document.getElementById('playerStateH');
+    const roundNum = document.getElementById('round-num');
+    const lobby = document.getElementById('lobby');
+    const mainGame = document.getElementById('main-game');
+    const results = document.getElementById('results');
+    const startGameButton = document.getElementById('start-game');
+    const messageWaitingLobby = document.getElementById('waiting-lobby');
+    startGameButton.hidden = !isHost;
+    messageWaitingLobby.hidden = isHost;
     let consonantsLeft = true;
     let vowelsLeft = true;
+    let messageTimeout;
+    function showMessage(messageText, type = 'error', message) {
+        clearTimeout(messageTimeout);
+        message.textContent = messageText;
+        message.className = 'message ' + type;
+        message.hidden = false;
+        messageTimeout = setTimeout(() => {
+            message.hidden = true;
+            message.innerHTML = '';
+        }, 3000);
+    }
     function renderGuessedLetters(){
         failedGuesses.innerHTML = '';
         guessedLetters.forEach(letter => {
-            const li = document.createElement('li');
-            li.textContent = letter;
-            failedGuesses.appendChild(li);
+            const guessDiv = document.createElement('div');
+            guessDiv.classList.add('player-card');
+            guessDiv.textContent = letter;
+            failedGuesses.appendChild(guessDiv);
         });
     }
     function startNextRound(){
         socket.emit('start-round', {roomCode, player});
+        guessedLetters = [];
     }
     function renderGuessedLayout(layout){
         phrase.innerHTML = '';
@@ -126,12 +204,46 @@
     function updatePlayerState(playerState){
         playerStateH.innerHTML = '';
         playerState.forEach((player) => {
-            const playerDiv = document.createElement('div');
-            playerDiv.textContent = player.nick + ' - ' + player.pointsInRound +' pkt';
-            playerStateH.appendChild(playerDiv);
-        });
+        const playerDiv = document.createElement('div');
+        playerDiv.classList.add('player-card');
+        const name = document.createElement('div');
+        name.textContent = player.nick;
+        const score = document.createElement('h2');
+        score.textContent = player.pointsInRound + '$';
+        playerDiv.append(name, score);
+        playerStateH.appendChild(playerDiv);
+    });
     }
-    socket.on('round-started', (state) => {
+    function startGame() {
+        socket.emit('start-game', { roomCode, player });
+    }
+    socket.on('game-started', () => {
+            lobby.hidden = true;
+            mainGame.hidden = false;
+            console.log('lobby');
+            if(isHost) socket.emit('start-round', { roomCode, player });
+        });
+    socket.on('host-change', (hostId) => {
+            isHost = player === hostId;
+            startGameButton.hidden = !isHost;
+            message.hidden = isHost;
+        });
+    socket.on('players-updated', (players) => {
+        const list = document.getElementById('players');
+        list.innerHTML = '';
+        players.forEach(player => {
+            const li = document.createElement('li');
+            li.textContent = player.nick;
+            list.appendChild(li);
+        });
+    });
+    socket.on('not-enough', () => {
+        console.log('not enough players');
+        showMessage('not enough players', 'error', messageLobby);
+        console.log('help');
+        console.log(lobby.hidden);
+    });
+    socket.on('round-started', (state, players) => {
         category.textContent = state.category;
         if(isHost) nextRound.hidden = true;
         else waiting.hidden = true;
@@ -139,6 +251,13 @@
         consonantsLeft = true;
         vowelsLeft = true;
         console.log(wheelFields);
+        guessedLetters = [];
+        failedGuesses.innerHTML = '';
+        updatePlayerState(players);
+        roundNum.innerHTML = '';
+        const round = document.createElement('span');
+        round.textContent = state.round + ' / '+ state.roundsTotal;
+        roundNum.appendChild(round);
     });
     socket.on('your-turn', () => {
         yourTurn.hidden = false;
@@ -147,6 +266,7 @@
         spinButton.hidden = !consonantsLeft;
         //guessLetter.hidden = !consonantsLeft;
         buyVowel.hidden = !vowelsLeft;
+        currentTurn.hidden = true;
     });
      socket.on('no-consonants-left', () => {
         consonantsLeft = false;
@@ -159,60 +279,69 @@
     });
     socket.on('guess-result-end', (word, playerState) => {
         phrase.innerHTML='';
-        const span1 = document.createElement('span');
-        span1.textContent = 'end of round';
-        const span2 = document.createElement('span');
-        span2.textContent = word;
-        roundState.appendChild(span1);
-        phrase.appendChild(span2);
         yourTurn.hidden = true;
         renderPhrase(word);
         playerStateH.innerHTML='';
-        playerState.forEach((player) => {
-            const playerDiv = document.createElement('div');
-            playerDiv.textContent = player.nick + ' - ' + player.points +' pkt';
-            playerStateH.appendChild(playerDiv);
-        });
+        updatePlayerState(playerState);
         if(isHost) nextRound.hidden = false;
         else waiting.hidden = false;
+        currentTurn.hidden = true;
     });
      socket.on('already-guessed', () => {
+        showMessage('already guessed!', 'error', message);
+    });
+    socket.on('insufficient-funds', () => {
+        showMessage('insufficient funds!', 'error', message);
+    });
+    socket.on('not-vowel', () => {
+        showMessage('not a vowel!', 'error', message);
+    });
+    socket.on('not-consonant', () => {
+        showMessage('not a consonant!', 'error', message);
     });
     socket.on('guess-result-fail', (state) => {
         guessedLetters.push(state.guessedLetter);
         renderGuessedLetters();
-        yourTurn.hidden = true;
+        //yourTurn.hidden = true;
     });
     socket.on('guess-word-result-fail', (word) => {
         guessedLetters.push(word);
         renderGuessedLetters();
-        yourTurn.hidden = true;
+        //yourTurn.hidden = true;
     });
     socket.on('guess-result-success', (state, playerState) => {
         renderGuessedLayout(state.guessedLayout);
         updatePlayerState(playerState);
     });
-    socket.on('end', () => {
-        wheel.innerHTML = '';
-        failedGuesses.innerHTML = '';
-        roundState.innerHTML = '';
-        const span = document.createElement('span');
-        span.textContent = 'end';
-        wheel.appendChild(span);
-        if(isHost) nextRound.hidden = true;
-        else waiting.hidden = true;
-        yourTurn.hidden = true;
+    socket.on('end', (players) => {
+        mainGame.innerHTML = '';
+        roundNum.innerHTML = '';
+        const round = document.createElement('span');
+        round.textContent = 'podsumowanie';
+        roundNum.appendChild(round);
+        mainGame.hidden = true;
+        results.hidden = false;
+        const playerStats = document.getElementById('player-stats');
+        let winnerPoints = 0;
+        players.forEach((player, index) => {
+            const card = document.createElement('div');
+            card.className = 'result-player';
+            if(index === 0) winnerPoints = player.points;
+            if(winnerPoints != 0 && player.points === winnerPoints) card.classList.add('winner');
+            const position = document.createElement('div');
+            position.className = 'result-position';
+            position.textContent = index + 1;
+            const name = document.createElement('div');
+            name.className = 'result-name';
+            name.textContent = player.nick;
+            const score = document.createElement('div');
+            score.className = 'result-score';
+            score.textContent = player.points + '$';
+            card.append(position, name, score);
+            playerStats.appendChild(card);
+        });
     });
     socket.on('spin-wheel', (prize) => {
-        wheel.innerHTML = '';
-        const span1 = document.createElement('span');
-        span1.textContent = prize;
-        wheel.appendChild(span1);
-        roundState.innerHTML = '';
-        const span2 = document.createElement('span');
-        span2.textContent = 'spin';
-        roundState.appendChild(span2);
-        guessLetter.hidden = !consonantsLeft; //if a player loses a turn then this section does not show anyway
         spinWheel(prize);
     });
     socket.on('decrease-amount', (cost) => {
@@ -229,8 +358,10 @@
         document.getElementById('amount-animation').appendChild(animation);
         animation.addEventListener('animationend', () => {animation.remove();});
     });
-    socket.on('lose-turn', () => {
+    socket.on('lose-turn', (player) => {
         yourTurn.hidden = true;
+        currentTurn.hidden = false
+        currentTurn.textContent = player.nick + '\'s turn!';
     });
     socket.on('update', (cost) => {
         const animation = document.createElement('span');
@@ -246,39 +377,39 @@
     socket.on('update-state', (state) => {
         updatePlayerState(state);
     });
+    socket.on('guess-enabled', () => {guessLetter.hidden = !consonantsLeft;}); //if a player loses a turn then this section does not show anyway)
     socket.emit('join-room', { roomCode, player });
-    if(isHost) socket.emit('start-round', { roomCode, player });
-        const node = document.querySelector('.ui-wheel-of-fortune');
-        const spin = node?.querySelector('button');
-        const whee = node?.querySelector('ul');
-        let animation;
-        let previousEndDegree = 0;
-        function spinWheel(prize){
-            if(animation) animation.cancel();
-            const randomAdditionalDegrees = -360 / 12 * ((prize - 3) % 12);
-            let newEndDegree = randomAdditionalDegrees + Math.floor(Math.random() * 4) * 360;
-            if(Math.abs(newEndDegree - previousEndDegree) < 60) newEndDegree -= 720;
-            previousIndex = prize;
-            animation = whee.animate([
-            { transform: `rotate(${previousEndDegree}deg)` },
-            { transform: `rotate(${newEndDegree}deg)` }
-            ], {
+
+    const node = document.querySelector('.ui-wheel-of-fortune');
+    const spin = node?.querySelector('button');
+    const whee = node?.querySelector('ul');
+    let animation;
+    let previousEndDegree = 0;
+    function spinWheel(prize){
+        if(animation) animation.cancel();
+        const randomAdditionalDegrees = -360 / 12 * ((prize - 3) % 12);
+        let newEndDegree = randomAdditionalDegrees + Math.floor(Math.random() * 4) * 360;
+        if(Math.abs(newEndDegree - previousEndDegree) < 60) newEndDegree -= 720;
+        animation = whee.animate([
+        { transform: `rotate(${previousEndDegree}deg)` },
+        { transform: `rotate(${newEndDegree}deg)` }], {
             duration: 4000,
             direction: 'normal',
             easing: 'cubic-bezier(0.440, -0.205, 0.000, 1.130)',
             fill: 'forwards',
             iterations: 1
-            });
-            previousEndDegree = newEndDegree;
-            animation.onfinish = () => {socket.emit('spin-end', {roomCode, player});};
-        }
+        });
+        previousEndDegree = newEndDegree;
+        animation.onfinish = () => {socket.emit('spin-end', {roomCode, player});};
+    }
     function renderWheel(fields) {
         const ul = document.getElementById('wheel-fields');
         ul.innerHTML = '';
         console.log(fields);
-        fields.forEach(field => {
+        fields.forEach((field, index) => {
             const li = document.createElement('li');
             li.textContent = field;
+            li.style.setProperty('--_idx', index + 1);
             ul.appendChild(li);
         });
     }        
