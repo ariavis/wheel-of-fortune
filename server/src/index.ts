@@ -21,7 +21,7 @@ const packages = {
   przedmiot: ['uchwyt rowerowy na budyń'],
   serial: ['klinika samotnego sera'],
 }
-const prizes = [1000, 2000, 3000, 4000, 5000, 'bankrupt', 6000, 7000, 8000, 'lose a turn', 10000, 12000];
+const prizes = [1000, 2000, 3000, 4000, 5000, 'bankrut', 6000, 7000, 8000, 'utrata kolejki', 10000, 12000];
 const vowels = new Set<string>(['a', 'ą', 'e', 'ę', 'i', 'o', 'ó', 'u', 'y']);
 const vowelCost = 250;
 const categories = Object.keys(packages) as (keyof typeof packages)[];
@@ -46,7 +46,7 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
         players: [host],
         hostId: host.id,
         current: 0,
-        round: -1,
+        round: 0,
         roundsTotal: rounds,
         currentPhrase: "",
         category: "",
@@ -99,6 +99,11 @@ function handleIndex(room: Room, index: number){
     io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
   }
 }
+function sendResults(room: Room){
+  if(!room) return;
+  const sortedPlayers = [...room.players].sort((a, b) => b.points - a.points);
+  io.to(room.code).emit('end', sortedPlayers);
+}
 io.on('connection', (socket) => {
   console.log('a user connected');
   socket.on('join-room', ({ roomCode, player }) => {
@@ -128,7 +133,7 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(player != room.hostId) return;
     if(room.turnState != 'result') return;
     if(room.round >= room.roundsTotal){
-      io.to(roomCode).emit('end');
+      sendResults(room);
       return;
     }
     room.guessedLetters.clear();
