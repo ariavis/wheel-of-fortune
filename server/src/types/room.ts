@@ -19,7 +19,9 @@ export type Room = {
     guessedLetters: Set<string>;
     state: "waiting" | "playing" | "finished";
     turnState: "init" | "spinning" | "spin" | "guess" | "result";
-    spinPrize: number
+    consonantsLeft: boolean,
+    vowelsLeft: boolean,
+    spinPrize: number,
     drawnIndex: number
 } | null
 

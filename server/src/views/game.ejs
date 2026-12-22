@@ -270,6 +270,10 @@
             isHost = player === hostId;
             startGameButton.hidden = !isHost;
             messageWaitingLobby.hidden = isHost;
+            if(!waiting.hidden && isHost){
+                waiting.hidden = true;
+                nextRound.hidden = true;
+            }
         });
     socket.on('players-updated', (players) => {
         updateWaitingList(players);
@@ -373,7 +377,7 @@
     });
     socket.on('lose-turn', (player) => {
         yourTurn.hidden = true;
-        currentTurn.hidden = false
+        currentTurn.hidden = false;
         currentTurn.textContent = player.nick + '\'s turn!';
     });
     socket.on('update', (cost) => {
@@ -418,6 +422,43 @@
                 currentTurn.hidden = false;
                 currentTurn.textContent = data.currentPlayer.nick + '\'s turn!';
             }
+            consonantsLeft = data.consonantsLeft;
+            vowelsLeft = data.vowelsLeft;
+            if(data.currentPlayer.id === player){
+                if(data.turnState === 'init'){
+                    guessLetter.hidden = true;
+                    guessWord.hidden = false;
+                    buyVowel.hidden = !vowelsLeft;
+                    spinButton.hidden = !consonantsLeft;
+                }
+                else if(data.turnState === 'spinning'){
+                    guessLetter.hidden = true;
+                    guessWord.hidden = true;
+                    buyVowel.hidden = true;
+                    spinButton.hidden = true;
+                    spinWheel(data.spinIndex);
+                    console.log(data.spinIndex);
+                }
+                else if(data.turnState === 'spin'){
+                    guessLetter.hidden = !consonantsLeft;
+                    guessWord.hidden = true;
+                    buyVowel.hidden = true;
+                    spinButton.hidden = true;
+                }
+            }
+            else{
+                yourTurn.hidden = true;
+            }
+            if(data.turnState === 'result'){
+                phrase.innerHTML='';
+                yourTurn.hidden = true;
+                renderPhrase(data.currentPhrase);
+                playerStateH.innerHTML='';
+                updatePlayerState(data.players);
+                if(isHost) nextRound.hidden = false;
+                else waiting.hidden = false;
+                currentTurn.hidden = true;
+                }
         }
         else if(data.state === 'finished'){
             displayResults(data.players);

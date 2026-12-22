@@ -52,7 +52,9 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
         category: "",
         guessedLetters: new Set<string>(),
         state: "waiting",
-        turnState: 'result',
+        turnState: 'init',
+        vowelsLeft: true,
+        consonantsLeft: true,
         spinPrize: 0,
         drawnIndex: 0
     };
@@ -123,7 +125,10 @@ function sendRoomState(socket: any, room: Room) {
         category: room.category,
         guessedLayout: guessedLayout,
         prizes: prizes,
-        currentPhrase: room.turnState === 'result' ? room.currentPhrase: undefined //send only after finishing round
+        currentPhrase: room.turnState === 'result' ? room.currentPhrase: undefined, //send only after finishing round
+        vowelsLeft: room.vowelsLeft,
+        consonantsLeft: room.consonantsLeft,
+        spinIndex: room.drawnIndex
     });
 }
 function getGuessedLayout(room: Room): Letter[] {
@@ -133,7 +138,15 @@ function getGuessedLayout(room: Room): Letter[] {
           new: false
       }));
 }
-function phraseState(room: Room, letter: string, guessedLayout: Letter[], message: string, isGivenTypeLetter: (a: string)  => boolean, action: ((p: Player, r: Room, g: number) => void) | null){
+function roomVowelState(room: Room){
+  if(room === null) return;
+  room.vowelsLeft = false;
+}
+function roomConsonantState(room: Room){
+  if(room === null) return;
+  room.consonantsLeft = false;
+}
+function phraseState(room: Room, letter: string, guessedLayout: Letter[], message: string, onTypeNotLeft: (r: Room) => void, isGivenTypeLetter: (a: string)  => boolean, action: ((p: Player, r: Room, g: number) => void) | null){
   if(room === null) return;
   let guessed = 0;
       let typeLeft = false;
@@ -171,7 +184,10 @@ function phraseState(room: Room, letter: string, guessedLayout: Letter[], messag
       else{
         if(action != null) action(room.players[room.current], room, guessed);
         io.to(room.code).emit('guess-result-success', res, room.players);
-        if(!typeLeft) io.to(room.code).emit(message, res, room.players);
+        if(!typeLeft){
+          io.to(room.code).emit(message, res, room.players);
+          onTypeNotLeft(room);
+        }
         io.to(room.players[room.current].socketId).emit('your-turn');
         io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
       }
@@ -215,9 +231,9 @@ socket.on('start-game', ({ roomCode, player }) => {
   socket.on('start-round', ({ roomCode, player}) => {
     const room = rooms.get(roomCode);
     if(!room) return;
-    if(room.players.length < 2) return;
+    if(room.players.length < 1) return;
     if(player != room.hostId) return;
-    if(room.turnState != 'result') return;
+    if(room.turnState != 'result' && room.round != 0) return;
     room.round++;
     if(room.round > room.roundsTotal){
       //room.round++;
@@ -245,6 +261,8 @@ socket.on('start-game', ({ roomCode, player }) => {
     turnState: 'init'
     }
     room.turnState = 'init';
+    room.consonantsLeft = true;
+    room.vowelsLeft = true;
     io.to(roomCode).emit('round-started', state, room.players);
     const currentPlayer = room.players[room.current];
     io.to(currentPlayer.socketId).emit('your-turn');
@@ -255,14 +273,14 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(letter.length != 1) return;
     const room = rooms.get(roomCode);
     if(!room) return;
-    else if(room.players.length < 2) return;
+    else if(room.players.length < 1) return;
     else if(player != room.players[room.current].id) return;
     else if(room.turnState != 'spin') return;
     else if(room.guessedLetters.has(letter)) io.to(room.players[room.current].socketId).emit('already-guessed');
     else if(isVowel(letter)) io.to(room.players[room.current].socketId).emit('not-consonant');
     else{
       const guessedLayout: Letter[] = getGuessedLayout(room);
-      phraseState(room, letter.toLowerCase(), guessedLayout, 'no-consonants-left', isConsonant, updatePoints);
+      phraseState(room, letter.toLowerCase(), guessedLayout, 'no-consonants-left', roomConsonantState, isConsonant, updatePoints);
     }
   });
   socket.on('check-vowel', ({ roomCode, player, vowel}) => {
@@ -270,7 +288,7 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(vowel.length != 1) return;
     const room = rooms.get(roomCode);
     if(!room) return;
-    else if(room.players.length < 2) return;
+    else if(room.players.length < 1) return;
     else if(player != room.players[room.current].id) return;
     else if(room.turnState != 'init') return;
     else if(room.guessedLetters.has(vowel)) io.to(room.players[room.current].socketId).emit('already-guessed');
@@ -280,13 +298,13 @@ socket.on('start-game', ({ roomCode, player }) => {
       room.players[room.current].pointsInRound -= vowelCost;
       io.to(room.players[room.current].socketId).emit('decrease-amount', vowelCost);
       const guessedLayout: Letter[] = getGuessedLayout(room);
-      phraseState(room, vowel.toLowerCase(), guessedLayout, 'no-vowels-left', isVowel, null);
+      phraseState(room, vowel.toLowerCase(), guessedLayout, 'no-vowels-left', roomVowelState, isVowel, null);
     }
   });
   socket.on('check-word', ({ roomCode, player, word }) => {
     const room = rooms.get(roomCode);
     if(!room) return;
-    else if(room.players.length < 2) return;
+    else if(room.players.length < 1) return;
     else if(player != room.players[room.current].id) return;
     else if(room.turnState != 'init') return; //after spin there is no going back
     else if(word === room.currentPhrase){
@@ -307,8 +325,11 @@ socket.on('start-game', ({ roomCode, player }) => {
   socket.on('spin-wheel', ({ roomCode, player }) => {
     const room = rooms.get(roomCode);
     if(!room) return;
-    else if(room.players.length < 2) return;
-    else if(player != room.players[room.current].id) return;
+    else if(room.players.length < 1) return;
+    else if(player != room.players[room.current].id){
+      console.log('current: ', room.current);
+      return;
+    }
     else if(room.turnState != 'init') return;
     else{
       room.turnState = 'spinning';
@@ -321,7 +342,7 @@ socket.on('start-game', ({ roomCode, player }) => {
   socket.on('spin-end', ({ roomCode, player }) => {
     const room = rooms.get(roomCode);
     if(!room) return;
-    else if(room.players.length < 2) return;
+    else if(room.players.length < 1) return;
     else if(player != room.players[room.current].id) return;
     else if(room.turnState != 'spinning') return;
     else{
@@ -346,9 +367,6 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(index < room.current) room.current--;
     else if(index === room.current){
       room.current = room.current % room.players.length;
-      console.log(index);
-      console.log(room.current);
-      console.log(room.players);
       room.turnState = 'init';
       io.to(room.players[room.current].socketId).emit('your-turn');
     }
@@ -356,6 +374,9 @@ socket.on('start-game', ({ roomCode, player }) => {
       room.hostId = room.players[0].id;
       io.to(roomCode).emit('host-change', room.hostId);
     }
+    console.log('removing: ', index);
+      console.log('new current: ', room.current);
+      console.log(room.players);
     io.to(roomCode).emit('players-updated', room.players);
   });
 });
