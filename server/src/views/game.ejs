@@ -94,6 +94,7 @@
     <div id="player-stats"></div>
 </main>
 <footer class="footer" id="round-num"></footer>
+<button onClick="leave()" class="leave-button" id="leave">leave room</button>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -146,6 +147,10 @@
             guessDiv.textContent = letter;
             failedGuesses.appendChild(guessDiv);
         });
+    }
+    function leave(){
+        socket.emit('leave', {roomCode, player});
+        window.location.href = '/rooms';
     }
     function startNextRound(){
         socket.emit('start-round', {roomCode, player});
@@ -268,6 +273,7 @@
         });
     socket.on('players-updated', (players) => {
         updateWaitingList(players);
+        updatePlayerState(players);
     });
     socket.on('not-enough', () => {
         console.log('not enough players');

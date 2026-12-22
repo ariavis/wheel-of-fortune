@@ -369,6 +369,9 @@ main {
 [hidden] {
     display: none !important;
 }
+#next-round {
+    max-width: 200px;
+}
 
 #playerStateH {
     display: grid;
@@ -508,7 +511,7 @@ main {
 
 .message {
     position: fixed;
-    bottom: 30px;
+    bottom: 90px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 1000;
@@ -860,4 +863,28 @@ main {
 .empty-wheel {
     font-size: 45px;
     color: var(--gold);
+}
+.leave-button {
+    display: block;
+    margin: 12px auto 24px;
+    padding: 8px 16px;
+
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+
+    color: #888;
+    font-size: 0.85rem;
+    font-family: inherit;
+    letter-spacing: 1px;
+
+    cursor: pointer;
+    transition: color 0.2s ease,
+                border-color 0.2s ease,
+                background 0.2s ease;
+}
+
+.leave-button:hover {
+    color: #ccc;
+    background: rgba(255, 255, 255, 0.04);
 }
