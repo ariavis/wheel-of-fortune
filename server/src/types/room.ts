@@ -3,7 +3,8 @@ export type Player = {
     nick: string;
     socketId: string;
     points: number;
-    pointsInRound: number
+    pointsInRound: number,
+    active: boolean
 }
 
 export type Room = {

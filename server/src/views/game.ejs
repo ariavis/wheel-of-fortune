@@ -207,17 +207,21 @@
         spinButton.hidden = true;
     }
     function updatePlayerState(playerState){
+        console.log('state:', playerState);
         playerStateH.innerHTML = '';
         playerState.forEach((player) => {
-        const playerDiv = document.createElement('div');
-        playerDiv.classList.add('player-card');
-        const name = document.createElement('div');
-        name.textContent = player.nick;
-        const score = document.createElement('h2');
-        score.textContent = player.pointsInRound + '$';
-        playerDiv.append(name, score);
-        playerStateH.appendChild(playerDiv);
-    });
+            const playerDiv = document.createElement('div');
+            playerDiv.classList.add('player-card');
+            const status = document.createElement('span');
+            status.classList.add('player-status');
+            status.classList.add(player.active ? 'active' : 'inactive');
+            const name = document.createElement('div');
+            name.textContent = player.nick;
+            const score = document.createElement('h2');
+            score.textContent = player.pointsInRound + '$';
+            playerDiv.append(status, name, score);
+            playerStateH.appendChild(playerDiv);
+        });
     }
     function startGame() {
         socket.emit('start-game', { roomCode, player });

@@ -17,6 +17,8 @@ app.set('view engine', 'ejs');
 app.use(express.urlencoded({ extended: true }));
 const io = new Server(server);
 export const rooms = new Map<string, Room>();
+const roomTimeouts = new Map<string, NodeJS.Timeout>();
+const playerTimeouts = new Map<string, NodeJS.Timeout>();
 const packages = {
   przedmiot: ['uchwyt rowerowy na budyń'],
   serial: ['klinika samotnego sera'],
@@ -62,7 +64,16 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
     rooms.set(code, room);
     return room;
 }
-
+function nextPlayer(room: Room, offset: number = 1){
+  if(room === null) return;
+  for(let i = offset; i < room.players.length; i++){
+    const index = (room.current + i) % room.players.length;
+    if(room.players[index].active){
+       room.current = index;
+       return;
+    }
+  }
+}
 function drawPrize(player: Player, room: Room): number{
   const index: number = Math.floor(Math.random() * 12);
   if(room === null) return 0;
@@ -93,14 +104,14 @@ function handleIndex(room: Room, index: number){
   else if(prizes[index] === 'bankrupt'){
     player.pointsInRound = 0;
     room.spinPrize = 0;
-    room.current = (room.current + 1) % room.players.length;
+    nextPlayer(room);
     room.turnState = 'init';
     io.to(room.code).emit('update-state', room.players);
     io.to(room.players[room.current].socketId).emit('your-turn');
     io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
   }
   else{
-    room.current = (room.current + 1) % room.players.length;
+    nextPlayer(room);
     room.turnState = 'init';
     io.to(room.players[room.current].socketId).emit('your-turn');
     io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
@@ -179,7 +190,7 @@ function phraseState(room: Room, letter: string, guessedLayout: Letter[], messag
       if(guessed === 0){
         room.failedGuesses.push(letter);
         io.to(room.players[room.current].socketId).emit('lose-turn');
-        room.current = (room.current + 1) % room.players.length;
+        nextPlayer(room);
         io.to(room.code).emit('guess-result-fail', res);
         io.to(room.players[room.current].socketId).emit('your-turn');
         io.to(room.code).except(room.players[room.current].socketId).emit('lose-turn', room.players[room.current]);
@@ -196,7 +207,7 @@ function phraseState(room: Room, letter: string, guessedLayout: Letter[], messag
       }
       if(!missing){
         endRound(room, room.players[room.current]);
-        room.current = (room.current + 1) % room.players.length;
+        nextPlayer(room);
         room.turnState = 'result';
         io.to(room.code).emit('guess-result-end', room.currentPhrase, room.players);
       }
@@ -210,6 +221,17 @@ io.on('connection', (socket) => {
     if(!pl) return;
     socket.join(roomCode);
     pl.socketId = socket.id;
+    pl.active = true;
+    const timeout = roomTimeouts.get(roomCode);
+    if(timeout){
+        clearTimeout(timeout);
+        roomTimeouts.delete(roomCode);
+    }
+    const timeoutPlayer = playerTimeouts.get(player);
+    if(timeoutPlayer){
+        clearTimeout(timeoutPlayer);
+        playerTimeouts.delete(player);
+    }
     socket.data.roomCode = roomCode;
     io.to(roomCode).emit('players-updated', room.players);
     io.to(pl.socketId).emit('render-wheel', prizes);
@@ -313,14 +335,14 @@ socket.on('start-game', ({ roomCode, player }) => {
     else if(room.turnState != 'init') return; //after spin there is no going back
     else if(word === room.currentPhrase){
       endRound(room, room.players[room.current]);
-      room.current = (room.current + 1) % room.players.length;
+      nextPlayer(room);
       room.turnState = 'result';
       io.to(roomCode).emit('guess-result-end', word, room.players);
     }
     else{
       room.failedGuesses.push(word);
       io.to(room.players[room.current].socketId).emit('lose-turn');
-      room.current = (room.current + 1) % room.players.length;
+      nextPlayer(room);
       room.turnState = 'init';
       io.to(roomCode).emit('guess-word-result-fail', word);
       io.to(room.players[room.current].socketId).emit('your-turn');
@@ -355,7 +377,38 @@ socket.on('start-game', ({ roomCode, player }) => {
     }
     
   });
-  socket.on('disconnect', () => {console.log('user disconnected');}); //refreshing the page removes a player from the game, we probably dont want that...
+  socket.on('disconnect', () => {
+    console.log('user disconnected');
+    const roomCode = socket.data.roomCode;
+    if (!roomCode) return;
+    const room = rooms.get(roomCode);
+    if (!room) return;
+    const index = room.players.findIndex(p => p.socketId === socket.id);
+    if(index === -1) return;
+    const disconnectedPlayer = room.players[index];
+    const timeout = setTimeout(() => {
+        disconnectedPlayer.active = false;
+        const firstActive = room.players.findIndex(p => p.active);
+        if(firstActive === -1){
+          const timeout = setTimeout(() => {
+            const inactiveRoom = rooms.get(roomCode);
+            if(inactiveRoom != null) rooms.delete(roomCode);
+            roomTimeouts.delete(roomCode);
+          }, 5 * 60 * 1000);
+          roomTimeouts.set(roomCode, timeout);
+          return;
+        }
+        if(room.hostId === disconnectedPlayer?.id){
+          room.hostId = room.players[firstActive].id;
+          io.to(roomCode).emit('host-change', room.hostId);
+        }
+        if(!room.players[room.current].active) nextPlayer(room);
+        io.to(roomCode).emit('players-updated', room.players); 
+        io.to(room.players[room.current].socketId).emit('your-turn');
+        console.log('player inactive');
+      }, 20 * 1000);
+      playerTimeouts.set(disconnectedPlayer.id, timeout);
+  });
   socket.on('leave', () => {
     const roomCode = socket.data.roomCode;
     if (!roomCode) return;
@@ -371,7 +424,7 @@ socket.on('start-game', ({ roomCode, player }) => {
       }
     if(index < room.current) room.current--;
     else if(index === room.current){
-      room.current = room.current % room.players.length;
+      nextPlayer(room, 0);
       room.turnState = 'init';
       io.to(room.players[room.current].socketId).emit('your-turn');
     }
@@ -420,7 +473,8 @@ app.post('/join/:code', (req, res) => {
         nick: nick? nick : 'anonymous',
         socketId: '',
         points: 0,
-        pointsInRound: 0
+        pointsInRound: 0,
+        active: false
     };
     room.players.push(player);
     res.redirect('/game/' + room.code + '/' + player.id);
