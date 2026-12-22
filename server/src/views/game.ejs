@@ -217,6 +217,44 @@
     function startGame() {
         socket.emit('start-game', { roomCode, player });
     }
+    function displayResults(players){
+        roundNum.innerHTML = '';
+        const round = document.createElement('span');
+        round.textContent = 'results';
+        roundNum.appendChild(round);
+        mainGame.hidden = true;
+        results.hidden = false;
+        const playerStats = document.getElementById('player-stats');
+        playerStats.innerHTML = '';
+        let winnerPoints = 0;
+        sortedPlayers = [...players].sort((a, b) => b.points - a.points);
+        sortedPlayers.forEach((player, index) => {
+            const card = document.createElement('div');
+            card.className = 'result-player';
+            if(index === 0) winnerPoints = player.points;
+            if(winnerPoints != 0 && player.points === winnerPoints) card.classList.add('winner');
+            const position = document.createElement('div');
+            position.className = 'result-position';
+            position.textContent = index + 1;
+            const name = document.createElement('div');
+            name.className = 'result-name';
+            name.textContent = player.nick;
+            const score = document.createElement('div');
+            score.className = 'result-score';
+            score.textContent = player.points + '$';
+            card.append(position, name, score);
+            playerStats.appendChild(card);
+        });
+    }
+    function updateWaitingList(players){
+        const list = document.getElementById('players');
+        list.innerHTML = '';
+        players.forEach(player => {
+            const li = document.createElement('li');
+            li.textContent = player.nick;
+            list.appendChild(li);
+        });
+    }
     socket.on('game-started', () => {
             lobby.hidden = true;
             mainGame.hidden = false;
@@ -226,16 +264,10 @@
     socket.on('host-change', (hostId) => {
             isHost = player === hostId;
             startGameButton.hidden = !isHost;
-            message.hidden = isHost;
+            messageWaitingLobby.hidden = isHost;
         });
     socket.on('players-updated', (players) => {
-        const list = document.getElementById('players');
-        list.innerHTML = '';
-        players.forEach(player => {
-            const li = document.createElement('li');
-            li.textContent = player.nick;
-            list.appendChild(li);
-        });
+        updateWaitingList(players);
     });
     socket.on('not-enough', () => {
         console.log('not enough players');
@@ -314,32 +346,7 @@
         updatePlayerState(playerState);
     });
     socket.on('end', (players) => {
-        mainGame.innerHTML = '';
-        roundNum.innerHTML = '';
-        const round = document.createElement('span');
-        round.textContent = 'podsumowanie';
-        roundNum.appendChild(round);
-        mainGame.hidden = true;
-        results.hidden = false;
-        const playerStats = document.getElementById('player-stats');
-        let winnerPoints = 0;
-        players.forEach((player, index) => {
-            const card = document.createElement('div');
-            card.className = 'result-player';
-            if(index === 0) winnerPoints = player.points;
-            if(winnerPoints != 0 && player.points === winnerPoints) card.classList.add('winner');
-            const position = document.createElement('div');
-            position.className = 'result-position';
-            position.textContent = index + 1;
-            const name = document.createElement('div');
-            name.className = 'result-name';
-            name.textContent = player.nick;
-            const score = document.createElement('div');
-            score.className = 'result-score';
-            score.textContent = player.points + '$';
-            card.append(position, name, score);
-            playerStats.appendChild(card);
-        });
+        displayResults(players);
     });
     socket.on('spin-wheel', (prize) => {
         spinWheel(prize);
@@ -378,6 +385,38 @@
         updatePlayerState(state);
     });
     socket.on('guess-enabled', () => {guessLetter.hidden = !consonantsLeft;}); //if a player loses a turn then this section does not show anyway)
+    socket.on('room-state', (data) => {
+        renderWheel(data.prizes);
+        if(data.state === 'waiting'){
+            lobby.hidden = false;
+            updateWaitingList(data.players);
+            console.log(data.players);
+            mainGame.hidden = true;
+            results.hidden = true;
+            return;
+        }
+        else if(data.state === 'playing'){
+            lobby.hidden = true;
+            mainGame.hidden = false;
+            results.hidden = true;
+            category.textContent = data.category;
+            renderGuessedLayout(data.guessedLayout);
+            updatePlayerState(data.players);
+            roundNum.textContent = data.round > data.roundsTotal? 'results' : data.round + ' / ' + data.roundsTotal;
+            if(data.currentPlayer.id === player){
+                currentTurn.hidden = true;
+                yourTurn.hidden = false;
+            }
+            else{
+                yourTurn.hidden = true;
+                currentTurn.hidden = false;
+                currentTurn.textContent = data.currentPlayer.nick + '\'s turn!';
+            }
+        }
+        else if(data.state === 'finished'){
+            displayResults(data.players);
+        }
+});
     socket.emit('join-room', { roomCode, player });
 
     const node = document.querySelector('.ui-wheel-of-fortune');
