@@ -412,6 +412,8 @@
             category.textContent = data.category;
             renderGuessedLayout(data.guessedLayout);
             updatePlayerState(data.players);
+            guessedLetters = data.failedGuesses;
+            renderGuessedLetters();
             roundNum.textContent = data.round > data.roundsTotal? 'results' : data.round + ' / ' + data.roundsTotal;
             if(data.currentPlayer.id === player){
                 currentTurn.hidden = true;

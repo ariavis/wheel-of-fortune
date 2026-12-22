@@ -17,6 +17,7 @@ export type Room = {
     currentPhrase: string;
     category: string;
     guessedLetters: Set<string>;
+    failedGuesses: string[];
     state: "waiting" | "playing" | "finished";
     turnState: "init" | "spinning" | "spin" | "guess" | "result";
     consonantsLeft: boolean,

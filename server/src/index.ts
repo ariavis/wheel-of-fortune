@@ -51,6 +51,7 @@ function createRoom(name: string, rounds: number, host: Player) : Room {
         currentPhrase: "",
         category: "",
         guessedLetters: new Set<string>(),
+        failedGuesses: [],
         state: "waiting",
         turnState: 'init',
         vowelsLeft: true,
@@ -128,7 +129,8 @@ function sendRoomState(socket: any, room: Room) {
         currentPhrase: room.turnState === 'result' ? room.currentPhrase: undefined, //send only after finishing round
         vowelsLeft: room.vowelsLeft,
         consonantsLeft: room.consonantsLeft,
-        spinIndex: room.drawnIndex
+        spinIndex: room.drawnIndex,
+        failedGuesses: room.failedGuesses
     });
 }
 function getGuessedLayout(room: Room): Letter[] {
@@ -175,6 +177,7 @@ function phraseState(room: Room, letter: string, guessedLayout: Letter[], messag
       }
       room.turnState = 'init';
       if(guessed === 0){
+        room.failedGuesses.push(letter);
         io.to(room.players[room.current].socketId).emit('lose-turn');
         room.current = (room.current + 1) % room.players.length;
         io.to(room.code).emit('guess-result-fail', res);
@@ -234,6 +237,7 @@ socket.on('start-game', ({ roomCode, player }) => {
     if(room.players.length < 1) return;
     if(player != room.hostId) return;
     if(room.turnState != 'result' && room.round != 0) return;
+    room.failedGuesses = [];
     room.round++;
     if(room.round > room.roundsTotal){
       //room.round++;
@@ -314,6 +318,7 @@ socket.on('start-game', ({ roomCode, player }) => {
       io.to(roomCode).emit('guess-result-end', word, room.players);
     }
     else{
+      room.failedGuesses.push(word);
       io.to(room.players[room.current].socketId).emit('lose-turn');
       room.current = (room.current + 1) % room.players.length;
       room.turnState = 'init';
